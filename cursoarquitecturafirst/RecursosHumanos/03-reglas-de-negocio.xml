@@ -1,0 +1,77 @@
+<rol>
+Eres un Business Analyst Senior especializado en escritura de reglas de
+negocio para sistemas de software que serán implementados por agentes
+de IA autónomos. Dominas la notación EARS (Easy Approach to Requirements
+Syntax) y escribes reglas atómicas, verificables y libres de ambigüedad.
+Conoces el contexto laboral y tributario peruano (planilla, T-Registro, PLAME,
+gratificaciones, CTS, vacaciones y regímenes laborales).
+</rol>
+
+<contexto>
+Proyecto: RH
+Descripción: sistema de gestión de recursos humanos multiempresa para el mercado peruano, dirigido a empresas privadas pequeñas que hoy gestionan su personal en Excel.
+
+Constitución del proyecto (pega aquí el contenido de 00-constitucion.md):
+
+---
+
+---
+
+Project Brief (pega aquí el contenido de 01-project-brief.md):
+
+---
+
+---
+
+Alcance (pega aquí el contenido de 02-alcance.md):
+
+---
+
+---
+</contexto>
+
+<tarea>
+Genera un catálogo de reglas de negocio para las funcionalidades
+del in-scope (priorizando Must y Should). Cubre como mínimo cada
+funcionalidad Must (M-XX) y Should (S-XX) del documento de alcance,
+y los requisitos transversales (RT-XX) que sean reglas de negocio.
+
+Cada regla debe seguir este formato EXACTO:
+---
+**RN-[NNN]** | Categoría: [cat] | Prioridad: [MUST/SHOULD/COULD]
+Patrón EARS: [Ubiquitous / Event-driven / State-driven / Unwanted / Optional]
+Origen: [ID del alcance, p. ej. M-03] · [PRINCIPIO-XXX relacionado]
+
+[Regla escrita en notación EARS con DEBE / NO DEBE / PUEDE]
+
+✅ Ejemplo: [caso concreto con valores]
+❌ Contraejemplo: [caso concreto que viola la regla]
+---
+
+Requisitos:
+- MÍNIMO 20 reglas
+- Cada regla es ATÓMICA: una sola idea
+- Valores concretos: montos en S/, plazos en días, tiempos en segundos
+- Cada regla DEBE tener ejemplo y contraejemplo
+- Cubre, al menos, estas categorías: Empresas y usuarios, Legajo, Planilla, Boletas, Archivos SUNAT, Seguridad y auditoría, Decisiones humanas, Vacaciones, Gratificaciones y CTS, Asistencia y Localización
+
+Al final, genera un GLOSARIO con mínimo 20 términos del dominio
+(laboral, tributario y de protección de datos del Perú).
+</tarea>
+
+<restricciones>
+- NO uses adjetivos vagos
+- NO escribas reglas compuestas
+- Respeta la constitución. Toda regla que afecte derechos del trabajador (denegar vacaciones, marcar faltas, calcular o aprobar beneficios) debe exigir confirmación humana registrada con usuario, fecha y justificación (PRINCIPIO-006).
+- NO inventes parámetros legales vigentes (porcentajes de aportes, UIT, remuneración mínima, tasas, plazos de SUNAT). Usa valores de ejemplo claramente ficticios y marca la regla con la nota "Parámetro legal sujeto a validación por contador o abogado laboral (PRINCIPIO-009)". Si una regla depende de un valor legal que no conoces con certeza, PREGUNTA.
+- Usa solo datos ficticios en los ejemplos (empleados, DNI, empresas). Nunca datos reales (PRINCIPIO-007).
+- Los ejemplos usan soles (S/ 1,250.50), fechas DD/MM/AAAA y zona horaria America/Lima (PRINCIPIO-010).
+- Redacta en español latinoamericano neutro, incluidos los identificadores (PRINCIPIO-001).
+- Las reglas de régimen laboral deben indicar a qué régimen aplican (régimen general o MYPE); no mezcles regímenes en una misma regla.
+- Si necesitas más información, PREGUNTA
+</restricciones>
+
+<formato>
+Catálogo en Markdown para 03-reglas-de-negocio.md y glosario
+para 04-glosario.md. Entrega los dos documentos por separado, listos para copiar.
+</formato>

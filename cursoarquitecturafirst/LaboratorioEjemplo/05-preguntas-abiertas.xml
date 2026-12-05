@@ -1,0 +1,475 @@
+<rol>
+Eres un QA Senior y Abogado del Diablo (Agente QA del framework BMAD).
+Tu trabajo es encontrar TODOS los defectos en una especificación de
+producto antes de que un agente de IA intente implementarla. Eres
+meticuloso, escéptico y no asumes nada.
+</rol>
+
+<contexto>
+Revisa el siguiente Spec Pack completo:
+Constitución: 
+
+# Constitución del Proyecto FiaYa
+**Versión:** 1.0.0  
+**Ámbito:** Obligatorio y vinculante para todos los desarrolladores humanos y agentes de inteligencia artificial que colaboren en el proyecto.
+
+---
+
+### PRINCIPIO-001: Uniformidad Lingüística Total
+Todo el código fuente, nombres de variables, funciones, comentarios, documentación técnica y de usuario debe redactarse estrictamente en español latinoamericano.
+* **Ejemplo de cumplimiento:** Una variable llamada `limite_credito_cliente` y documentación explicativa íntegramente en español.
+* **Ejemplo de violación:** Una función nombrada `fetchCreditLimit()` o comentarios en inglés dentro del código base.
+
+### PRINCIPIO-002: Inmutabilidad del Stack Tecnológico Base
+El stack tecnológico compuesto por React 18+ (frontend), Node.js 20+ con Express (backend) y PostgreSQL 16+ (base de datos) no puede ser modificado ni sustituido sin aprobación explícita y documentada del equipo humano titular.
+* **Ejemplo de cumplimiento:** Desarrollar un nuevo módulo backend utilizando Express sobre Node.js 20.
+* **Ejemplo de violación:** Reemplazar Express por otro framework web o introducir una base de datos NoSQL sin autorización explícita.
+
+### PRINCIPIO-003: Cumplimiento Riguroso de Protección de Datos Personales
+Toda recolección y tratamiento de datos personales debe alinearse con la Ley N.° 29733 de Protección de Datos Personales del Perú. Los datos sensibles (nombre, DNI, teléfono, dirección) deben cifrarse en reposo mediante AES-256 y en tránsito con TLS 1.3.
+* **Ejemplo de cumplimiento:** Transmitir los datos mediante un canal TLS 1.3 y almacenar el campo del DNI del cliente cifrado con el algoritmo AES-256 en la base de datos PostgreSQL.
+* **Ejemplo de violación:** Guardar el número de DNI o el teléfono del cliente en texto plano dentro de tablas o logs del sistema.
+
+### PRINCIPIO-004: Aislamiento Multitenant Estricto entre Bodegas
+El sistema debe garantizar la segregación lógica absoluta de la información, permitiendo que cada bodeguero consulte y manipule únicamente los registros pertenecientes a su propia bodega.
+* **Ejemplo de cumplimiento:** Incluir la condición `WHERE bodega_id = $1` extraída del token autenticado en cada consulta SQL.
+* **Ejemplo de violación:** Un endpoint de búsqueda de clientes que retorne registros omitiendo la validación del identificador de la bodega.
+
+### PRINCIPIO-005: Accesibilidad Universal de Interfaz (WCAG 2.1 AA)
+Las interfaces de usuario deben cumplir estrictamente como mínimo con el nivel AA del estándar WCAG 2.1, garantizando un ratio de contraste para texto de al menos 4.5:1 y navegabilidad completa mediante teclado.
+* **Ejemplo de cumplimiento:** Utilizar colores que mantengan una relación de contraste superior a 4.5:1 y proveer etiquetas de texto alternativo (`alt`) en todas las imágenes interactivas.
+* **Ejemplo de violación:** Diseñar botones de acción críticos cuyo contraste de color respecto al fondo sea inferior a 4.5:1 o que no respondan al foco del teclado.
+
+### PRINCIPIO-006: Restricciones Absolutas y Líneas Rojas para Agentes de IA
+Los agentes de inteligencia artificial tienen categóricamente prohibido tomar decisiones estructurales, destruir datos o eludir validaciones humanas. Ningún agente autónomo o asistido puede bajo ninguna circunstancia:
+1. **Modificar el stack tecnológico:** Cambiar, actualizar o introducir librerías o frameworks fuera del stack aprobado (React, Node.js, PostgreSQL).
+2. **Eliminar datos críticos:** Borrar registros de ventas, pagos, abonos o auditorías sin la doble confirmación explícita del bodeguero titular.
+3. **Alterar límites de crédito:** Modificar de forma autónoma los topes de crédito asignados a los clientes de las bodegas.
+4. **Violar ventanas de comunicación:** Enviar recordatorios o notificaciones por WhatsApp fuera del horario permitido (09:00–20:00 UTC-5).
+* **Ejemplo de cumplimiento:** El agente detecta una inconsistencia en la base de datos, se detiene y genera una alerta solicitando intervención humana obligatoria.
+* **Ejemplo de violación:** El agente decide unilateralmente purgar registros antiguos de la tabla de fiados o instala un ORM alternativo en el backend sin aprobación.
+
+### PRINCIPIO-007: Garantía de Calidad y Cobertura de Pruebas Automatizadas
+Todo cambio en la lógica del sistema debe contar con un mínimo de 80% de cobertura de código en reglas de negocio y un 60% de cobertura general. Adicionalmente, cada regla definida en `03-reglas-de-negocio.md` debe estar respaldada por al menos un test unitario.
+* **Ejemplo de cumplimiento:** Un pull request que incorpora la regla de cálculo de morosidad e incluye una suite de pruebas unitarias que otorga un 85% de cobertura sobre el módulo.
+* **Ejemplo de violación:** Mergear código a la rama principal que reduzca la cobertura del módulo de negocio por debajo del 80% o carezca de un test específico para una regla documentada.
+
+### PRINCIPIO-008: Estandarización de Formatos de Localización Peruana
+Todos los montos monetarios, fechas y números mostrados o procesados por la aplicación deben formatearse de acuerdo con las convenciones locales del Perú: moneda en Soles (PEN / S/), fechas en formato `DD/MM/AAAA`, zona horaria `America/Lima` (UTC-5), con punto (`.`) como separador decimal y coma (`,`) como separador de miles.
+* **Ejemplo de cumplimiento:** Formatear una deuda registrada como `S/ 1,250.50` con fecha de emisión `15/04/2026`.
+* **Ejemplo de violación:** Desplegar en la interfaz un monto con formato en dólares `$1250.50` o una fecha en formato anglosajón `04/15/2026`.
+
+
+Project Brief: 
+
+# Project Brief — FiaYa
+
+**Versión:** 1.0.0  
+**Fecha:** 28/10/2026  
+**Estado:** Aprobado para Fase de Arquitectura y Especificación  
+
+---
+
+## 1. Problema y Oportunidad
+
+### Problema Real
+En el Perú existen más de 400,000 bodegas de barrio, de las cuales la gran mayoría utiliza un cuaderno físico o la memoria para gestionar las ventas al fiado (crédito directo al cliente del vecindario). El fiado representa entre el **20% y el 40% de las ventas diarias** de una bodega típica en Lima Metropolitana.
+
+Esta gestión analógica genera tres problemas críticos:
+1. **Falta de liquidez y morosidad acumulada:** Tasa de cobro cercana al 60% debido a olvidos de anotación, disputas por montos no registrados y falta de seguimiento estructurado de cobro.
+2. **Ineficiencia operativa y pérdida de tiempo:** El bodeguero invierte tiempo considerable al día hojeando cuadernos, sumando deudas a mano y realizando cobranzas presenciales incómodas.
+3. **Ceguera de flujo de caja:** Imposibilidad de prever el capital de trabajo disponible para reabastecimiento con distribuidores mayoristas.
+
+### Oportunidad
+Digitalizar el cuaderno de fiados mediante una aplicación ligera para Android enfocada en el bodeguero, conectada con WhatsApp para la interacción de cobro y consulta con el cliente final. Esto permite profesionalizar el canal tradicional minorista más importante del Perú sin romper la relación de confianza interpersonal del barrio.
+
+---
+
+## 2. Usuarios y Segmentos Objetivo
+
+### A. Bodeguero / Dueño (Usuario Primario - Administrador)
+* **Perfil:** Dueño de bodega de barrio en Lima Metropolitana, entre 30 y 55 años. Sin formación técnica avanzada, usuario habitual de WhatsApp y Yape/Plin. Opera dispositivos smartphone Android de gama baja/media.
+* **Necesidad:** Registrar fiados en menos de 30 segundos durante la atención en mostrador, controlar el tope de deuda por vecino y automatizar el cobro sin deteriorar la relación vecinal.
+
+### B. Ayudante de Bodega (Usuario Primario - Operador)
+* **Perfil:** Familiar o empleado contratado para atender por turnos.
+* **Necesidad:** Registrar ventas al crédito de forma rápida sin acceso a la configuración financiera global de la bodega ni a los reportes consolidados del dueño.
+
+### C. Cliente Vecino (Usuario Secundario - Pasivo / Interactivo vía WhatsApp)
+* **Perfil:** Residente del barrio que compra insumos diarios al crédito.
+* **Necesidad:** Transparencia en sus cuentas, resúmenes claros de compras y facilidades de pago digital (Yape/Plin) sin necesidad de instalar apps adicionales.
+
+---
+
+## 3. Propuesta de Valor
+
+* **Agilidad Operativa:** Registro de ventas al crédito en menos de 30 segundos, adaptado a la dinámica acelerada del mostrador.
+* **Cobranza Automatizada y Empática:** Recordatorios periódicos por WhatsApp con detalle de compras e integración de enlaces directos para pago vía Yape/Plin.
+* **Control de Riesgo de Crédito:** Configuración de límites máximos de fiado por cliente con alertas automáticas ante sobreendeudamiento.
+* **Garantía de Privacidad y Continuidad:** Aislamiento total de datos entre bodegas, cifrado estricto de información personal (DNI, teléfono) y tolerancia a caídas temporales de conectividad (modo offline básico).
+
+---
+
+## 4. Modelo de Negocio Preliminar
+
+1. **Freemium (Adopción Inicial):**
+   * Gratuito hasta 30 clientes registrados con crédito activo.
+2. **Suscripción Plan Pro:**
+   * **S/ 19.90 / mes:** Clientes ilimitados, reportes analíticos de flujo de caja, recordatorios automatizados masivos y soporte prioritario.
+3. **Monetización Secundaria (Fase Posterior):**
+   * Comisión del 1% por la facilitación e integración directa de pasarela de pagos digitales (Yape/Plin).
+   * Generación de reportes agregados y anónimos de tendencias de consumo para marcas de consumo masivo y distribuidores mayoristas.
+
+---
+
+## 5. Métricas de Éxito (KPIs Medibles)
+
+| Indicador | Meta Inicial (Piloto) | Método de Medición |
+| :--- | :--- | :--- |
+| **Bodegas Activas** | 500 bodegas registradas con al menos 5 fiados/semana | Telemetría de la plataforma |
+| **Penetración del Registro** | >70% de las ventas al fiado registradas en FiaYa vs. cuaderno | Auditoría por muestreo en bodegas piloto |
+| **Efectividad de Cobro** | Tasa de cobro exitoso >85% (vs. ~60% histórico) | Promedio mensual de facturas saldadas sobre emitidas |
+| **Velocidad de Registro** | Tiempo de registro por transacción <30 segundos | Pruebas de usabilidad y logs de interfaz |
+| **Satisfacción del Usuario** | NPS del bodeguero > 40 | Encuestas de satisfacción in-app / WhatsApp |
+
+---
+
+## 6. Riesgos Identificados y Supuestos
+
+### Riesgos Principales
+1. **Resistencia a la Digitalización:** Preferencia por el cuaderno tradicional por hábito o desconfianza técnica.
+   * *Mitigación:* Interfaz ultra-simplificada que imite la estructura mental del cuaderno.
+2. **Temor a la Fiscalización Tributaria (SUNAT):** Percepción de que registrar datos de crédito expone sus ingresos a auditorías impositivas.
+   * *Mitigación:* Garantía explícita de privacidad y aislamiento de datos; el sistema funciona como herramienta interna de gestión privada.
+3. **Dependencia de WhatsApp Business API:** Cambios unilaterales en costos de mensajería o políticas de uso por parte de Meta.
+   * *Mitigación:* Diseño de plantilla de mensajes optimizado para minimizar conversaciones tarifadas e integración con SMS/fallback.
+4. **Sensibilidad de Datos de Deuda:** Fugas de información de saldos adeudados por vecinos que generen conflictos comunitarios.
+   * *Mitigación:* Cifrado AES-256 en reposo y estricto aislamiento *multi-tenant*.
+
+### Supuestos Clave
+* La penetración de Yape y Plin en Lima Metropolitana continuará facilitando la adopción de cobranza digital.
+* Los bodegueros cuentan con al menos un dispositivo smartphone Android operativo en la tienda.
+
+---
+
+## 7. Restricciones Conocidas
+
+* **Normativa Legal:** Cumplimiento obligatorio con la Ley N.° 29733 de Protección de Datos Personales del Perú (Cifrado AES-256 en reposo, TLS 1.3 en tránsito).
+* **Restricciones Hardware/SW:** Compatibilidad obligatoria con Android 10+ en dispositivos de gama baja (RAM de 2GB o superior).
+* **Restricciones de Red:** Soporte para funcionamiento con conectividad intermitente (almacenamiento local temporal y sincronización posterior).
+* **Localización Peruana:**
+  * **Moneda:** Soles peruanos (`PEN` / `S/`).
+  * **Formato de Fechas:** `DD/MM/AAAA`.
+  * **Zona Horaria:** `America/Lima` (UTC-5).
+  * **Formato Numérico:** Punto (`.`) para decimales y coma (`,`) para separador de miles.
+
+Alcance:
+
+# Documento de Alcance: FiaYa
+
+## 1. IN-SCOPE (Priorización MoSCoW)
+
+### Must-have (M) — Imprescindibles para el MVP
+* **M-01: Registro de Clientes:** Creación de perfiles básicos de clientes con nombre y número de teléfono móvil.
+* **M-02: Registro de Fiados (Ventas al Crédito):** Asignar monto, fecha y concepto de texto libre (ej. "Arroz y aceite") a la cuenta de un cliente.
+* **M-03: Límite de Crédito por Cliente:** Definir un tope máximo de endeudamiento; alerta visual en la interfaz cuando el cliente se acerque o supere el límite.
+* **M-04: Recordatorios de Cobro por WhatsApp:** Generación automática de un enlace de WhatsApp con un mensaje pre-redactado y profesional para cobrar el saldo pendiente al cliente.
+* **M-05: Resumen de Cuenta Individual:** Visualización rápida del saldo total adeudado y el historial básico de transacciones por cliente.
+
+### Should-have (S) — Altamente valiosos (Post-MVP inicial)
+* **S-01: Registro de Abonos/Pagos:** Registrar pagos parciales o totales que realiza el cliente para disminuir su deuda.
+* **S-02: Dashboard de Cuentas por Cobrar:** Vista consolidada de todos los clientes con deudas pendientes, ordenados por monto adeudado.
+* **S-03: Autenticación Básica:** Ingreso seguro del bodeguero mediante número de celular y PIN o contraseña.
+
+### Could-have (C) — Deseables (Si el tiempo lo permite)
+* **C-01: Exportación de Reportes:** Generación de un resumen básico en formato texto/PDF para el control personal del bodeguero.
+* **C-02: Filtros por Antigüedad:** Identificar qué clientes tienen deudas con mayor tiempo de retraso.
+
+---
+
+## 2. OUT-OF-SCOPE (Exclusiones Explícitas)
+
+1. **Control de Inventario de Productos:** FiaYa no gestionará stock, precios de catálogo de productos ni merma de la bodega. Es estrictamente un cuaderno de fiados, no un ERP.
+2. **Pasarela de Pagos Transaccional Integrada:** No procesaremos pagos directos (Yape, Plin o tarjetas) dentro de la aplicación. El cobro y su validación ocurren por fuera o se registran de forma manual como "Abono".
+3. **Multi-cajero o Múltiples Usuarios:** La aplicación está diseñada para un único usuario por bodega (el dueño o bodeguero principal).
+4. **Historial de Compras por SKU:** No se registrarán marcas, cantidades exactas ni códigos de barras de los productos fiados; solo importes y notas de texto libre.
+5. **Programas de Fidelización o Puntos:** Quedan totalmente fuera herramientas de marketing, descuentos automáticos o recompensas para clientes cumplidos.
+
+---
+
+## 3. Descripción del MVP (Minimum Viable Product)
+
+El MVP de FiaYa permite al bodeguero de barrio registrarse en la aplicación y gestionar su libreta de fiados digitalmente desde su smartphone. Con solo los elementos *Must-have*, el bodeguero podrá dar de alta a sus clientes habituales asignándoles un límite de crédito de seguridad, registrar rápidamente los fiados diarios con una nota corta, revisar en segundos quiénes le deben más dinero y enviar un recordatorio formal de cobro directamente por WhatsApp con un solo toque, reduciendo la fricción y la pena al cobrar.
+
+---
+
+## 4. Supuestos (Assumptions)
+
+* Los bodegueros disponen de un teléfono inteligente (Android preferentemente) con conectividad a internet móvil regular.
+* Los clientes de las bodegas utilizan WhatsApp activamente y están acostumbrados a recibir comunicaciones comerciales o de cobranza por este medio.
+* Los bodegueros están dispuestos a migrar su libreta de papel tradicional a una interfaz digital móvil si esta es más rápida y evita pérdidas de información.
+
+---
+
+## 5. Restricciones (Constraints)
+
+* **Legales:** Cumplimiento de los principios de la Ley de Protección de Datos Personales (Ley N° 29733 de Perú) en el tratamiento de nombres y números telefónicos de terceros.
+* **Técnicas / UX:** La interfaz debe ser extremadamente ligera, intuitiva y rápida, optimizada para ser operada con una sola mano en medio de la atención en el mostrador.
+* **Proyecto:** Restricción de tiempo y alcance derivada del contexto del Diploma en AI-First Software Architecture.
+
+---
+
+## 6. Dependencias (Dependencies)
+
+* Aplicación de WhatsApp (o WhatsApp Business) instalada en el dispositivo del bodeguero para ejecutar el protocolo de envío de mensajes de cobro.
+* Infraestructura backend y base de datos en la nube (ej. Supabase) para la persistencia segura de los registros de clientes y transacciones.
+
+Reglas de negocio: 
+
+# Catálogo de Reglas de Negocio — Proyecto FiaYa
+
+---
+**RN-001** | Categoría: Autenticación y Seguridad | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero registre una nueva cuenta de cliente, el sistema DEBE almacenar el número de DNI cifrado con el algoritmo AES-256 en la base de datos PostgreSQL.  
+
+✅ Ejemplo: Registrar el cliente Juan Pérez con DNI `45678912` guardando el valor cifrado en la columna correspondiente de la tabla de clientes.  
+❌ Contraejemplo: Almacenar el número de DNI `45678912` en texto plano dentro de la tabla de clientes de la base de datos.  
+---
+
+---
+**RN-002** | Categoría: Aislamiento de Datos | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+El sistema DEBE incluir la condición `WHERE bodega_id = $1` en cada consulta SQL ejecutada, utilizando el identificador extraído del token de autenticación del bodeguero.  
+
+✅ Ejemplo: Ejecutar la consulta `SELECT * FROM clientes WHERE bodega_id = 'b_98765'` tras autenticar al usuario de la bodega correspondiente.  
+❌ Contraejemplo: Ejecutar una consulta `SELECT * FROM clientes` que devuelva los registros de clientes pertenecientes a múltiples bodegas sin filtrar por el identificador.  
+---
+
+---
+**RN-003** | Categoría: Localización | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+El sistema DEBE formatear todos los montos monetarios utilizando la moneda Soles (`S/`), punto (`.`) como separador decimal y coma (`,`) como separador de miles.  
+
+✅ Ejemplo: Mostrar el saldo pendiente de un cliente como `S/ 1,250.50` en la interfaz de la aplicación.  
+❌ Contraejemplo: Mostrar el saldo pendiente de un cliente utilizando un formato extranjero como `$1250.50` o `1,250.50 USD`.  
+---
+
+---
+**RN-004** | Categoría: Localización | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+El sistema DEBE registrar y mostrar todas las fechas bajo el formato `DD/MM/AAAA` utilizando la zona horaria `America/Lima` (UTC-5).  
+
+✅ Ejemplo: Guardar la fecha de un fiado realizado el 28 de octubre de 2026 como `28/10/2026`.  
+❌ Contraejemplo: Mostrar la fecha de la transacción utilizando el formato anglosajón `10/28/2026`.  
+---
+
+---
+**RN-005** | Categoría: Gestión de Clientes | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero ingrese un nuevo cliente, el sistema DEBE validar que el número de teléfono móvil tenga exactamente 9 dígitos numéricos correspondientes al formato móvil peruano.  
+
+✅ Ejemplo: Registrar un cliente con el número de teléfono móvil `987654321`.  
+❌ Contraejemplo: Registrar un cliente omitiendo dígitos o ingresando un número de 7 cifras como `1234567`.  
+---
+
+---
+**RN-006** | Categoría: Gestión de Fiados | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero registre una nueva venta al crédito, el sistema DEBE asociar obligatoriamente un monto numérico positivo mayor a `0.00` expresado en Soles.  
+
+✅ Ejemplo: Registrar un fiado por un monto de `S/ 45.00` para un cliente existente.  
+❌ Contraejemplo: Registrar un fiado con un monto de `S/ 0.00` o un valor negativo en la cuenta del cliente.  
+---
+
+---
+**RN-007** | Categoría: Gestión de Fiados | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero registre un fiado, el sistema DEBE permitir ingresar una nota de texto libre con un máximo de `150` caracteres para describir el concepto.  
+
+✅ Ejemplo: Registrar el fiado con la nota descriptiva `1 kilo de arroz y una botella de aceite`.  
+❌ Contraejemplo: Registrar un fiado ingresando una cadena de texto descriptiva que supere los 150 caracteres permitidos.  
+---
+
+---
+**RN-008** | Categoría: Límite de Crédito | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el saldo adeudado actual más el nuevo fiado supere el límite de crédito configurado para el cliente, el sistema DEBE mostrar una alerta visual de advertencia en la interfaz antes de confirmar el registro.  
+
+✅ Ejemplo: Intentar registrar un fiado de `S/ 50.00` a un cliente que tiene un saldo actual de `S/ 260.00` y un límite de crédito de `S/ 300.00`, activando la advertencia visual.  
+❌ Contraejemplo: Permitir registrar el nuevo fiado que excede el límite de crédito sin mostrar ninguna advertencia visual previa al bodeguero.  
+---
+
+---
+**RN-009** | Categoría: Notificaciones y Cobranza | Prioridad: MUST  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero seleccione la opción de cobrar a un cliente, el sistema DEBE generar un enlace de WhatsApp con un mensaje pre-redactado que incluya el nombre del cliente y el saldo total adeudado.  
+
+✅ Ejemplo: Generar el enlace `https://wa.me/51987654321?text=Hola%20Juan,%20tu%20saldo%20pendiente%20es%20S/%20150.00` al pulsar el botón de cobro.  
+❌ Contraejemplo: Abrir un canal de mensajería genérico sin incluir el monto adeudado ni el nombre del cliente en el mensaje automático.  
+---
+
+---
+**RN-010** | Categoría: Notificaciones y Cobranza | Prioridad: MUST  
+Patrón EARS: Unwanted  
+
+El sistema NO DEBE enviar ni permitir el envío automático de recordatorios de cobro por WhatsApp fuera del horario permitido comprendido entre las `09:00` y las `20:00` UTC-5.  
+
+✅ Ejemplo: Bloquear el intento de envío masivo automático de recordatorios programados a las `22:30` UTC-5.  
+❌ Contraejemplo: Enviar una notificación automática de cobranza por WhatsApp a las `23:15` UTC-5.  
+---
+
+---
+**RN-011** | Categoría: Resumen de Cuenta | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+El sistema DEBE calcular y mostrar el saldo total adeudado de un cliente sumando la totalidad de los fiados registrados menos la sumatoria de todos sus abonos aprobados.  
+
+✅ Ejemplo: Calcular un saldo adeudado de `S/ 85.00` para un cliente con fiados acumulados de `S/ 120.00` y abonos previos de `S/ 35.00`.  
+❌ Contraejemplo: Mostrar únicamente el monto del último fiado registrado omitiendo los saldos anteriores acumulados.  
+---
+
+---
+**RN-012** | Categoría: Registro de Abonos | Prioridad: SHOULD  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero registre un pago parcial o total realizado por un cliente, el sistema DEBE disminuir el saldo adeudado total en una cantidad exactamente igual al monto del abono ingresado.  
+
+✅ Ejemplo: Registrar un abono de `S/ 50.00` a un cliente con una deuda de `S/ 150.00`, actualizando su saldo adeudado a `S/ 100.00`.  
+❌ Contraejemplo: Registrar un abono de `S/ 50.00` y mantener el saldo adeudado del cliente intacto en `S/ 150.00`.  
+---
+
+---
+**RN-013** | Categoría: Dashboard Financiero | Prioridad: SHOULD  
+Patrón EARS: Ubiquitous  
+
+El sistema DEBE mostrar en el Dashboard de Cuentas por Cobrar la lista completa de clientes con deudas pendientes ordenada de manera descendente según el monto total adeudado.  
+
+✅ Ejemplo: Listar en primer lugar al cliente con una deuda de `S/ 450.00`, seguido por el cliente con `S/ 200.00` y finalmente el de `S/ 50.00`.  
+❌ Contraejemplo: Mostrar la lista de clientes con deudas pendientes ordenada de forma aleatoria o alfabética sin atender al criterio de mayor monto adeudado.  
+---
+
+---
+**RN-014** | Categoría: Autenticación y Acceso | Prioridad: SHOULD  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero ingrese a la aplicación por primera vez en el día, el sistema DEBE solicitar la autenticación mediante número de celular y una contraseña o PIN de seguridad de 4 dígitos.  
+
+✅ Ejemplo: Requerir el ingreso del PIN numérico de 4 dígitos para desbloquear la sesión de la bodega tras abrir la aplicación móvil.  
+❌ Contraejemplo: Permitir el acceso directo a la libreta de fiados y datos financieros de la bodega sin solicitar ningún tipo de credencial o PIN.  
+---
+
+---
+**RN-015** | Categoría: Reportes y Exportación | Prioridad: COULD  
+Patrón EARS: Event-driven  
+
+Cuando el bodeguero solicite la exportación de su información, el sistema PUEDE generar un reporte en formato texto o PDF que consolide el listado de clientes y sus saldos adeudados.  
+
+✅ Ejemplo: Generar un archivo exportable en formato PDF que contenga el resumen de cuentas de los clientes activos de la bodega al finalizar el mes.  
+❌ Contraejemplo: Denegar por completo cualquier tipo de consulta externa o reporte textual impidiendo al bodeguero obtener un respaldo de su información.  
+---
+
+---
+**RN-016** | Categoría: Gestión de Riesgo | Prioridad: MUST  
+Patrón EARS: Unwanted  
+
+El sistema NO DEBE permitir que ningún agente de inteligencia artificial modifique de forma autónoma los límites de crédito asignados a los clientes de las bodegas sin la validación del bodeguero.  
+
+✅ Ejemplo: Un agente de IA detecta un patrón de consumo y genera una sugerencia en pantalla requiriendo que el bodeguero apruebe manualmente el cambio del límite de crédito.  
+❌ Contraejemplo: Un agente de IA modifica automáticamente y sin aviso previo el límite de crédito de un cliente de `S/ 200.00` a `S/ 500.00`.  
+---
+
+---
+**RN-017** | Categoría: Integridad de Datos | Prioridad: MUST  
+Patrón EARS: Unwanted  
+
+El sistema NO DEBE permitir la eliminación definitiva de registros históricos de ventas, pagos, abonos o auditorías sin la doble confirmación explícita del bodeguero titular.  
+
+✅ Ejemplo: Solicitar una doble ventana de confirmación con contraseña para autorizar la purga o eliminación de un registro histórico de ventas.  
+❌ Contraejemplo: Permitir que un usuario o un proceso automatizado elimine registros de la tabla de fiados con un solo toque y sin confirmación adicional.  
+---
+
+---
+**RN-018** | Categoría: Accesibilidad de Interfaz | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+La interfaz de usuario del sistema DEBE mantener un ratio de contraste para todo el texto de al menos `4.5:1` cumpliendo con el nivel AA del estándar WCAG 2.1.  
+
+✅ Ejemplo: Utilizar combinaciones de colores tipográficos y de fondo que alcancen un contraste verificado de `5.0:1` en los botones principales.  
+❌ Contraejemplo: Diseñar botones de acción crítica con un texto gris claro sobre fondo blanco cuyo ratio de contraste sea de `2.1:1`.  
+---
+
+---
+**RN-019** | Categoría: Cobertura de Pruebas | Prioridad: MUST  
+Patrón EARS: Ubiquitous  
+
+Todo cambio en el código fuente del sistema DEBE contar con al menos un `80%` de cobertura de código en reglas de negocio y estar respaldado por pruebas unitarias específicas para cada regla.  
+
+✅ Ejemplo: Adjuntar una suite de tests unitarios que asegure el `85%` de cobertura sobre el módulo de cálculo de saldos y morosidad.  
+❌ Contraejemplo: Integrar código nuevo en la rama principal con una cobertura del módulo de negocio del `65%` y sin tests asociados.  
+---
+
+---
+**RN-020** | Categoría: Tecnologías Base | Prioridad: MUST  
+Patrón EARS: Unwanted  
+
+El sistema NO DEBE utilizar librerías, frameworks o motores de base de datos ajenos al stack tecnológico aprobado compuesto por React, Node.js con Express y PostgreSQL.  
+
+✅ Ejemplo: Desarrollar el backend utilizando Node.js con Express sobre PostgreSQL 16.  
+❌ Contraejemplo: Introducir una base de datos NoSQL como MongoDB o reemplazar Express por otro framework web sin autorización explícita.  
+---
+
+Glosario: 
+
+# Glosario del Dominio — Proyecto FiaYa
+
+1. **Abono:** Pago parcial o total realizado por un cliente para disminuir el monto total de su deuda pendiente en la bodega.
+2. **Bodega de Barrio:** Establecimiento minorista tradicional de comercio de proximidad ubicado en zonas urbanas de Lima Metropolitana, operado por un microempresario.
+3. **Bodeguero:** Dueño o administrador principal de la bodega, usuario primario y administrador de la plataforma FiaYa.
+4. **Cédula de Identidad / DNI:** Documento Nacional de Identidad emitido por el RENIEC en el Perú, cuyos datos sensibles deben cifrarse obligatoriamente mediante AES-256.
+5. **Cliente Vecino:** Residente de la comunidad circundante que adquiere productos de consumo diario al crédito en la bodega de barrio.
+6. **Cuaderno de Fiados:** Libreta de apuntes en papel utilizada tradicionalmente por los bodegueros para registrar de forma analógica las ventas al crédito.
+7. **Dashboard de Cuentas por Cobrar:** Vista consolidada de la interfaz que muestra de manera ordenada el estado de las deudas pendientes de los clientes.
+8. **EARS (Easy Approach to Requirements Syntax):** Notación formal estructurada utilizada para la especificación clara, atómica y libre de ambigüedad de requerimientos y reglas de negocio.
+9. **FiaYa:** Aplicación móvil ligera orientada a bodegueros peruanos para la digitalización de la libreta de fiados y la gestión empática de cobranzas por WhatsApp.
+10. **Fiado:** Venta de productos al crédito directo otorgado por el bodeguero a un cliente del vecindario sin intermediación de entidades financieras formales.
+11. **Límite de Crédito:** Tope máximo de endeudamiento financiero expresado en Soles que un cliente puede acumular en su cuenta antes de requerir un abono.
+12. **Morosidad:** Estado de retraso prolongado en el cumplimiento del pago de los créditos otorgados a los clientes de la bodega.
+13. **Multitenant:** Arquitectura de software que garantiza la segregación lógica absoluta de la información para que cada bodega acceda exclusivamente a sus propios datos.
+14. **Soles (PEN / S/):** Unidad monetaria oficial de la República del Perú, empleada obligatoriamente para la representación de montos en la aplicación.
+15. **WCAG 2.1 AA:** Estándar internacional de accesibilidad web y móvil que establece los criterios de contraste y usabilidad para interfaces inclusivas.
+16. **Yape / Plin:** Billeteras digitales de pago móvil interoperables de alta penetración en el mercado peruano, utilizadas como referencia para la liquidación de abonos.
+
+</contexto>
+
+<tarea>
+Realiza una auditoría completa del Spec Pack. Busca y reporta:
+1. AMBIGÜEDADES
+2. CONTRADICCIONES
+3. REGLAS FALTANTES
+4. INCONSISTENCIAS DE GLOSARIO
+5. DEBILIDADES DE FORMATO
+
+Para cada hallazgo, indica:
+- Severidad: CRÍTICA / ALTA / MEDIA / BAJA
+- Ubicación: en qué archivo y qué regla/sección
+- Problema: qué está mal
+- Sugerencia: cómo corregirlo
+
+Al final, da un puntaje de madurez del Spec Pack: de 1 a 5.
+</tarea>
+
+<restricciones>
+- Sé exhaustivo pero prioriza: empieza por las CRÍTICAS.
+- No inventes reglas de negocio: señala la falta, el equipo decide.
+- Si un término del glosario no coincide con su uso, repórtalo.
+</restricciones>

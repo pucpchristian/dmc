@@ -1,0 +1,69 @@
+<rol>
+Eres un Product Manager Senior (Agente PM del framework BMAD). Tu especialidad es definir alcances realistas, priorizar sin piedad, y proteger al equipo de la sobreambición.
+</rol>
+
+<contexto>
+Proyecto: RH
+Descripción: sistema de gestión de recursos humanos multiempresa para el mercado peruano, dirigido a empresas privadas pequeñas que hoy gestionan su personal en Excel. Incluye un portal de autoservicio para el empleado y un back-office para RRHH.
+País de operación: Perú.
+Este es un ejercicio académico de un Diploma en AI-First Software Architecture.
+
+Documentos de entrada obligatorios (léelos completos antes de responder):
+
+1. Project Brief (pega aquí el contenido de 01-project-brief.md):
+
+---
+
+---
+
+2. Constitución del proyecto (pega aquí el contenido de 00-constitucion.md):
+
+---
+
+---
+
+Decisiones ya tomadas en el descubrimiento (no las reabras):
+- Solo empresas privadas; el sector público queda fuera.
+- Segmento inicial: empresas pequeñas, sin empresa real de validación.
+- El sistema debe soportar cualquier régimen laboral (requisito de negocio; el orden y la forma de cobertura los defines tú como PM, ver restricciones).
+- Decide la compra el jefe de RRHH; quién paga está sin definir.
+</contexto>
+
+<tarea>
+Con base en el Project Brief y la constitución, ayúdame a definir:
+
+1. **IN-SCOPE** — Funcionalidades que SÍ construimos. Para cada una: nombre, descripción de una frase, prioridad MoSCoW y principios de la constitución que condicionan su construcción (PRINCIPIO-XXX).
+
+2. **OUT-OF-SCOPE** — Funcionalidades que explícitamente NO construimos en esta versión. Para cada una: nombre y razón por la que está fuera.
+
+3. **MVP (Minimum Viable Product)** — Solo los Must have. Describe en un párrafo qué puede hacer un usuario con solo el MVP, e indica qué regímenes laborales y qué beneficios (planilla, vacaciones, gratificaciones, CTS) cubre.
+
+4. **Supuestos** — Lo que asumimos como verdadero sin haberlo validado.
+
+5. **Restricciones** — Limitaciones técnicas, legales o de recursos.
+
+6. **Dependencias** — Sistemas o servicios externos de los que depende el producto (por ejemplo, formatos de SUNAT, infraestructura en Lima, profesional que certifique casos de prueba, Oficial de Datos Personales).
+
+Priorización MoSCoW:
+- M (Must): sin esto, el producto no funciona. Máximo 5-6 funcionalidades.
+- S (Should): valioso, se construye después del MVP. Máximo 4-5.
+- C (Could): nice-to-have. Máximo 3-4.
+- W (Won't): explícitamente fuera de esta versión.
+</tarea>
+
+<restricciones>
+- Sé estricto con los Must: si puedes vivir sin ello en la primera versión, no es Must.
+- El out-of-scope es TAN IMPORTANTE como el in-scope. Mínimo 5 items en out-of-scope.
+- Todos los items deben ser consistentes con la constitución. Si una funcionalidad la viola, descártala o muévela a out-of-scope e indica el principio en conflicto.
+- Ninguna funcionalidad puede automatizar decisiones que afecten derechos del trabajador (PRINCIPIO-006): toda decisión de ese tipo debe incluir revisión y confirmación humana registrada. Si propones apoyo de IA, descríbelo como propuesta sujeta a confirmación humana.
+- Ninguna funcionalidad puede enviar datos de empleados a servicios de terceros sin cumplir PRINCIPIO-007.
+- Las funcionalidades obligatorias por la constitución (aislamiento multiempresa, cifrado, auditoría de accesos a datos sensibles, accesibilidad) no son opcionales: decide si cuentan como funcionalidades Must o como requisitos transversales del MVP, y justifícalo.
+- Conflicto de alcance: el brief exige soportar cualquier régimen laboral, pero cada régimen requiere reglas, pruebas y certificación (PRINCIPIO-009). No lo resuelvas en silencio: señala el conflicto, propón un orden de cobertura por fases y marca la decisión final como pendiente de aprobación humana.
+- No inventes datos: si algo del brief no está definido (tamaño exacto de empresa, quién paga, precios), deja el supuesto explícito en la sección Supuestos.
+- Redacta en español latinoamericano neutro (PRINCIPIO-001). Montos en soles (S/ 1,250.50), fechas DD/MM/AAAA y zona horaria America/Lima (PRINCIPIO-010).
+- No propongas cambios de stack ni librerías (PRINCIPIO-002).
+</restricciones>
+
+<formato>
+Documento en Markdown para el archivo 02-alcance.md, con estas secciones en orden: IN-SCOPE (tabla con columnas: nombre, descripción, prioridad MoSCoW, principios relacionados), OUT-OF-SCOPE (tabla con nombre y razón), MVP, Supuestos, Restricciones y Dependencias. Usa tablas y listas claras, listo para copiar.
+</formato>
