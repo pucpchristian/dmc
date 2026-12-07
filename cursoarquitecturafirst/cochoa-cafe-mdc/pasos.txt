@@ -1,0 +1,55 @@
+
+poetry add --group dev pytest ruff
+poetry install
+poetry run python --version
+poetry env info --path
+
+ignore>
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/*.db
+.chroma/
+logs/
+.env
+.mcp.json
+.gemini/
+.codex/
+.agents/mcp_config.json
+
+mkdir app, tests, scripts, db, docs\adr
+New-Item app\__init__.py, tests\__init__.py, scripts\__init__.py
+
+Vamos a construir CaféDMC: sistema de pedidos de una cafetería con API FastAPI,
+pantalla Streamlit y base SQLite, gestionado con Poetry (package-mode = false).
+Crea AGENTS.md (máximo 40 líneas) con estas secciones:
+1) Qué es el sistema (2 líneas). 2) Comandos exactos con poetry: instalar, pruebas
+(poetry run pytest -q), estilo (poetry run ruff check .). 3) Arquitectura: carpetas
+app/, tests/, scripts/, db/, docs/adr/. 4) Reglas: dependencias solo con poetry add,
+SQL parametrizado, cada endpoint con prueba, no leer .env ni data/.
+No inventes comandos que no existan todavía. Muéstrame el archivo antes de guardarlo.Vamos a construir CaféDMC: sistema de pedidos de una cafetería con API FastAPI,
+pantalla Streamlit y base SQLite, gestionado con Poetry (package-mode = false).
+Crea AGENTS.md (máximo 40 líneas) con estas secciones:
+1) Qué es el sistema (2 líneas). 2) Comandos exactos con poetry: instalar, pruebas
+(poetry run pytest -q), estilo (poetry run ruff check .). 3) Arquitectura: carpetas
+app/, tests/, scripts/, db/, docs/adr/. 4) Reglas: dependencias solo con poetry add,
+SQL parametrizado, cada endpoint con prueba, no leer .env ni data/.
+No inventes comandos que no existan todavía. Muéstrame el archivo antes de guardarlo.
+
+paso07
+Crea docs/adr/0001-stack.md con el formato: Estado, Fecha, Contexto, Decisión,
+Consecuencias (+/−) y Alternativas consideradas.
+Contexto: equipo que sabe Python, cada alumno lo ejecuta en su laptop sin Docker,
+los agentes de IA deben poder leer, probar y modificar el sistema.
+Decisión propuesta: Python 3.11+, Poetry, FastAPI + Pydantic, SQLite, Streamlit,
+pytest y ruff. Compara al menos con Django y con PostgreSQL. Sé breve.
+
+paso08
+
+Crea docs/arquitectura.md con dos diagramas Mermaid (flowchart LR) de CaféDMC:
+1) Contexto C4: cliente de la cafetería y desarrollador + agente IA usando el sistema.
+2) Contenedores C4: pantalla Streamlit -> API FastAPI (contextos catálogo y pedidos)
+-> SQLite; agente IA -> servidores MCP -> SQLite (solo lectura) y -> API (escrituras).
+Usa etiquetas cortas en español.
+
