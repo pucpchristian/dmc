@@ -53,3 +53,21 @@ Crea docs/arquitectura.md con dos diagramas Mermaid (flowchart LR) de CaféDMC:
 -> SQLite; agente IA -> servidores MCP -> SQLite (solo lectura) y -> API (escrituras).
 Usa etiquetas cortas en español.
 
+paso 09
+
+poetry add "fastapi[standard]" streamlit httpx
+
+paso10
+
+Lee AGENTS.md. Estas son las historias de usuario de CaféDMC:
+- Como cliente, quiero ver los productos por categoría con precio y stock.
+- Como cliente, quiero hacer un pedido con varios productos y cantidades.
+- Como cajero, quiero que el sistema rechace pedidos sin stock y calcule el total.
+- Como administrador, quiero saber qué productos se venden más.
+Propón el modelo de datos mínimo para SQLite: tablas, columnas, claves,
+restricciones CHECK/UNIQUE e índices. Explica en una línea cada decisión.
+NO escribas código todavía.
+
+paso11: crear la db
+
+poetry run python scripts/crear_db.py
