@@ -106,6 +106,25 @@ def test_pedido_vacio_muestra_aviso(api_url: str) -> None:
     assert any("al menos un producto" in w.value for w in at.warning)
 
 
+def test_mis_pedidos_muestra_los_pedidos_del_cliente(api_url: str) -> None:
+    ana = httpx.get(f"{api_url}/clientes", params={"email": "ana@ejemplo.com"}).json()[0]
+    at = _pantalla()
+    at.number_input(key="mis_pedidos_id").set_value(ana["id"])
+    at.button(key="ver_mis_pedidos").click().run()
+
+    assert not at.exception
+    assert any("2 pedido(s) de Ana Torres" in m.value for m in at.markdown)
+
+
+def test_mis_pedidos_cliente_inexistente_muestra_error(api_url: str) -> None:
+    at = _pantalla()
+    at.number_input(key="mis_pedidos_id").set_value(9999)
+    at.button(key="ver_mis_pedidos").click().run()
+
+    assert not at.exception
+    assert any("El cliente 9999 no existe" in e.value for e in at.error)
+
+
 def test_aviso_temprano_de_email_duplicado(api_url: str) -> None:
     at = _pantalla()
     at.text_input(key="email_nuevo").input("ANA@ejemplo.com").run()

@@ -49,11 +49,25 @@ class StockInsuficiente(Exception):
 # Repositorio
 # ============================================================
 
-_SELECT_PRODUCTO = """
-    SELECT p.id, p.categoria_id, c.nombre AS categoria, p.nombre,
-           p.precio, p.stock, p.activo
-    FROM productos p
-    JOIN categorias c ON c.id = p.categoria_id
+# Cada consulta es un texto fijo y completo (sin concatenar, regla de AGENTS.md).
+# Los filtros opcionales usan una consulta distinta por caso, en vez de
+# "(? IS NULL OR col = ?)", porque ese patrón impide usar el índice (SCAN).
+SQL_PRODUCTOS_ACTIVOS = """
+    SELECT p.id, p.categoria_id, c.nombre AS categoria, p.nombre, p.precio, p.stock, p.activo
+    FROM productos p JOIN categorias c ON c.id = p.categoria_id
+    WHERE p.activo = 1
+    ORDER BY c.nombre, p.nombre
+"""
+SQL_PRODUCTOS_ACTIVOS_POR_CATEGORIA = """
+    SELECT p.id, p.categoria_id, c.nombre AS categoria, p.nombre, p.precio, p.stock, p.activo
+    FROM productos p JOIN categorias c ON c.id = p.categoria_id
+    WHERE p.activo = 1 AND p.categoria_id = ?
+    ORDER BY c.nombre, p.nombre
+"""
+SQL_PRODUCTO_POR_ID = """
+    SELECT p.id, p.categoria_id, c.nombre AS categoria, p.nombre, p.precio, p.stock, p.activo
+    FROM productos p JOIN categorias c ON c.id = p.categoria_id
+    WHERE p.id = ?
 """
 
 
@@ -66,17 +80,15 @@ def listar_productos(
     conn: sqlite3.Connection, categoria_id: int | None = None
 ) -> list[Producto]:
     """Productos activos, opcionalmente filtrados por categoría."""
-    filas = conn.execute(
-        _SELECT_PRODUCTO
-        + " WHERE p.activo = 1 AND (? IS NULL OR p.categoria_id = ?)"
-        " ORDER BY c.nombre, p.nombre",
-        (categoria_id, categoria_id),
-    )
+    if categoria_id is None:
+        filas = conn.execute(SQL_PRODUCTOS_ACTIVOS)
+    else:
+        filas = conn.execute(SQL_PRODUCTOS_ACTIVOS_POR_CATEGORIA, (categoria_id,))
     return [Producto(**dict(f)) for f in filas]
 
 
 def obtener_producto(conn: sqlite3.Connection, producto_id: int) -> Producto:
-    fila = conn.execute(_SELECT_PRODUCTO + " WHERE p.id = ?", (producto_id,)).fetchone()
+    fila = conn.execute(SQL_PRODUCTO_POR_ID, (producto_id,)).fetchone()
     if fila is None:
         raise ProductoNoEncontrado(producto_id)
     return Producto(**dict(fila))

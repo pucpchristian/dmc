@@ -89,13 +89,18 @@ def obtener_cliente(conn: sqlite3.Connection, cliente_id: int) -> Cliente:
     return Cliente(**dict(fila))
 
 
+SQL_CLIENTES = "SELECT id, nombre, email, creado_en FROM clientes ORDER BY nombre"
+SQL_CLIENTE_POR_EMAIL = (
+    "SELECT id, nombre, email, creado_en FROM clientes WHERE email = ? ORDER BY nombre"
+)
+
+
 def buscar_clientes(conn: sqlite3.Connection, email: str | None = None) -> list[Cliente]:
     """Todos los clientes, o el que tiene ese email (sin distinguir mayúsculas)."""
-    filas = conn.execute(
-        "SELECT id, nombre, email, creado_en FROM clientes"
-        " WHERE (? IS NULL OR email = ?) ORDER BY nombre",
-        (email, email),
-    )
+    if email is None:
+        filas = conn.execute(SQL_CLIENTES)
+    else:
+        filas = conn.execute(SQL_CLIENTE_POR_EMAIL, (email,))
     return [Cliente(**dict(f)) for f in filas]
 
 
@@ -132,13 +137,27 @@ def obtener_pedido(conn: sqlite3.Connection, pedido_id: int) -> Pedido:
     return Pedido(**dict(fila), items=_items_de(conn, pedido_id))
 
 
+# Una consulta fija por combinación de filtros (¿hay estado?, ¿hay cliente?):
+# "(? IS NULL OR col = ?)" obligaría a recorrer toda la tabla (SCAN).
+SQL_IDS_PEDIDOS: dict[tuple[bool, bool], str] = {
+    (False, False): "SELECT id FROM pedidos ORDER BY id DESC",
+    (True, False): "SELECT id FROM pedidos WHERE estado = ? ORDER BY id DESC",
+    (False, True): "SELECT id FROM pedidos WHERE cliente_id = ? ORDER BY id DESC",
+    (True, True): (
+        "SELECT id FROM pedidos WHERE estado = ? AND cliente_id = ? ORDER BY id DESC"
+    ),
+}
+
+
 def listar_pedidos(
-    conn: sqlite3.Connection, estado: EstadoPedido | None = None
+    conn: sqlite3.Connection,
+    estado: EstadoPedido | None = None,
+    cliente_id: int | None = None,
 ) -> list[Pedido]:
-    ids = conn.execute(
-        "SELECT id FROM pedidos WHERE (? IS NULL OR estado = ?) ORDER BY id DESC",
-        (estado, estado),
-    ).fetchall()
+    """Pedidos, del más reciente al más antiguo; filtros opcionales por estado y cliente."""
+    sql = SQL_IDS_PEDIDOS[(estado is not None, cliente_id is not None)]
+    parametros = tuple(v for v in (estado, cliente_id) if v is not None)
+    ids = conn.execute(sql, parametros).fetchall()
     return [obtener_pedido(conn, fila["id"]) for fila in ids]
 
 

@@ -216,6 +216,42 @@ def pestana_pedidos() -> None:
 
 
 # ============================================================
+# Pestaña: Mis pedidos
+# ============================================================
+
+
+def pestana_mis_pedidos() -> None:
+    cliente_id = st.number_input("ID de cliente", min_value=1, step=1, key="mis_pedidos_id")
+    if not st.button("Ver mis pedidos", key="ver_mis_pedidos"):
+        return
+
+    r = llamar("GET", f"/clientes/{cliente_id}")
+    if r is None:
+        return
+    if r.status_code != 200:
+        st.error(detalle_error(r))
+        return
+    cliente = r.json()
+
+    r = llamar("GET", f"/clientes/{cliente_id}/pedidos")
+    if r is None:
+        return
+    if r.status_code != 200:
+        st.error(detalle_error(r))
+        return
+    pedidos = r.json()
+    if not pedidos:
+        st.info(f"{cliente['nombre']} aún no tiene pedidos.")
+        return
+
+    st.markdown(f"**{len(pedidos)} pedido(s) de {cliente['nombre']}**")
+    for pedido in pedidos:
+        with st.expander(f"#{pedido['id']} · {pedido['estado']} · {soles(pedido['total'])}"):
+            st.caption(pedido["creado_en"])
+            mostrar_items(pedido)
+
+
+# ============================================================
 # Pestaña: Más vendidos (historia 4)
 # ============================================================
 
@@ -242,13 +278,17 @@ def main() -> None:
     st.set_page_config(page_title="CaféDMC", page_icon="☕", layout="wide")
     st.title("☕ CaféDMC")
     st.session_state["_errores_mostrados"] = set()  # se reinicia en cada recarga
-    menu, nuevo, lista, reportes = st.tabs(["Menú", "Nuevo pedido", "Pedidos", "Más vendidos"])
+    menu, nuevo, lista, mis_pedidos, reportes = st.tabs(
+        ["Menú", "Nuevo pedido", "Pedidos", "Mis pedidos", "Más vendidos"]
+    )
     with menu:
         pestana_menu()
     with nuevo:
         pestana_nuevo_pedido()
     with lista:
         pestana_pedidos()
+    with mis_pedidos:
+        pestana_mis_pedidos()
     with reportes:
         pestana_reportes()
 
