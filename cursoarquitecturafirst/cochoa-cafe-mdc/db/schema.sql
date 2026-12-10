@@ -39,8 +39,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
     id              INTEGER PRIMARY KEY,
     cliente_id      INTEGER NOT NULL REFERENCES clientes (id) ON DELETE RESTRICT,
     estado          TEXT    NOT NULL DEFAULT 'pendiente'
-                    CHECK (estado IN ('pendiente', 'en_preparacion', 'listo',
-                                      'entregado', 'cancelado')),
+                    CHECK (estado IN ('pendiente', 'pagado', 'entregado', 'anulado')),
     total  INTEGER NOT NULL CHECK (total >= 0),
     creado_en       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

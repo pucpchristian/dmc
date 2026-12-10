@@ -44,5 +44,5 @@ def test_pedido_rechaza_producto_repetido() -> None:
 
 def test_estados_coinciden_con_el_esquema() -> None:
     assert {e.value for e in EstadoPedido} == {
-        "pendiente", "en_preparacion", "listo", "entregado", "cancelado",
+        "pendiente", "pagado", "entregado", "anulado",
     }

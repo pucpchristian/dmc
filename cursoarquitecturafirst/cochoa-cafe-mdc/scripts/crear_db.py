@@ -36,10 +36,10 @@ CLIENTES = [  # (nombre, email); el email es opcional
 ]
 PEDIDOS = [  # (nombre cliente, estado, [(producto, cantidad)])
     ("Ana Torres", "entregado", [("Capuchino", 2), ("Croissant", 2)]),
-    ("Luis Ríos", "en_preparacion", [("Americano", 1), ("Torta de chocolate", 1)]),
+    ("Luis Ríos", "pagado", [("Americano", 1), ("Torta de chocolate", 1)]),
     ("María Paz", "pendiente", [("Latte", 1)]),
     ("Ana Torres", "entregado", [("Espresso", 3)]),
-    ("Carlos (mostrador)", "cancelado", [("Limonada", 2)]),
+    ("Carlos (mostrador)", "anulado", [("Limonada", 2)]),
 ]
 
 # Nombres de tabla fijos: SQLite no permite parametrizar identificadores,
@@ -54,7 +54,7 @@ CONTEOS = {
 
 
 def cargar_datos(con: sqlite3.Connection) -> None:
-    """Inserta los datos de prueba. Los pedidos no cancelados descuentan stock."""
+    """Inserta los datos de prueba. Los pedidos no anulados descuentan stock."""
     cur = con.cursor()
     cur.executemany(
         "INSERT INTO categorias (nombre) VALUES (?)", [(c,) for c in CATEGORIAS]
@@ -82,7 +82,7 @@ def cargar_datos(con: sqlite3.Connection) -> None:
             " VALUES (?, ?, ?, ?)",
             [(pedido_id, prod[n][0], q, prod[n][1]) for n, q in items],
         )
-        if estado != "cancelado":
+        if estado != "anulado":
             cur.executemany(
                 "UPDATE productos SET stock = stock - ? WHERE id = ?",
                 [(q, prod[n][0]) for n, q in items],

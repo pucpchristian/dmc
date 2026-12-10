@@ -154,10 +154,10 @@ def test_h4_ranking_se_actualiza_con_nuevas_ventas(api: TestClient) -> None:
     assert cantidades == sorted(cantidades, reverse=True)
 
 
-def test_h4_pedidos_cancelados_no_cuentan_en_el_ranking(api: TestClient) -> None:
+def test_h4_pedidos_anulados_no_cuentan_en_el_ranking(api: TestClient) -> None:
     cliente_id = _registrar_cliente(api)
     pedido_id = _pedir(api, cliente_id, {"Frappé de vainilla": 10}).json()["id"]
-    assert _cambiar(api, pedido_id, "cancelado").status_code == 200
+    assert _cambiar(api, pedido_id, "anulado").status_code == 200
 
     nombres = {p["nombre"] for p in api.get("/reportes/mas-vendidos").json()}
 
@@ -173,21 +173,21 @@ def test_ciclo_completo_hasta_entregado(api: TestClient) -> None:
     cliente_id = _registrar_cliente(api)
     pedido_id = _pedir(api, cliente_id, {"Americano": 1}).json()["id"]
 
-    for estado in ["en_preparacion", "listo", "entregado"]:
+    for estado in ["pagado", "entregado"]:
         r = _cambiar(api, pedido_id, estado)
         assert r.status_code == 200
         assert r.json()["estado"] == estado
 
-    assert _cambiar(api, pedido_id, "cancelado").status_code == 409
+    assert _cambiar(api, pedido_id, "anulado").status_code == 409
     entregados = api.get("/pedidos", params={"estado": "entregado"}).json()
     assert pedido_id in {p["id"] for p in entregados}
 
 
-def test_cancelar_en_preparacion_devuelve_stock(api: TestClient) -> None:
+def test_anular_pedido_pagado_devuelve_stock(api: TestClient) -> None:
     antes = _productos(api)["Capuchino"]["stock"]
     cliente_id = _registrar_cliente(api)
     pedido_id = _pedir(api, cliente_id, {"Capuchino": 4}).json()["id"]
-    _cambiar(api, pedido_id, "en_preparacion")
+    _cambiar(api, pedido_id, "pagado")
 
-    assert _cambiar(api, pedido_id, "cancelado").status_code == 200
+    assert _cambiar(api, pedido_id, "anulado").status_code == 200
     assert _productos(api)["Capuchino"]["stock"] == antes

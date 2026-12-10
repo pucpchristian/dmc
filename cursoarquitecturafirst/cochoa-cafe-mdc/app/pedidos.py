@@ -30,11 +30,10 @@ from app.modelos import (
 
 # Transiciones válidas (ver Glosario en AGENTS.md).
 TRANSICIONES: dict[EstadoPedido, set[EstadoPedido]] = {
-    EstadoPedido.PENDIENTE: {EstadoPedido.EN_PREPARACION, EstadoPedido.CANCELADO},
-    EstadoPedido.EN_PREPARACION: {EstadoPedido.LISTO, EstadoPedido.CANCELADO},
-    EstadoPedido.LISTO: {EstadoPedido.ENTREGADO},
+    EstadoPedido.PENDIENTE: {EstadoPedido.PAGADO, EstadoPedido.ANULADO},
+    EstadoPedido.PAGADO: {EstadoPedido.ENTREGADO, EstadoPedido.ANULADO},
     EstadoPedido.ENTREGADO: set(),
-    EstadoPedido.CANCELADO: set(),
+    EstadoPedido.ANULADO: set(),
 }
 
 # ============================================================
@@ -175,20 +174,20 @@ def crear_pedido(conn: sqlite3.Connection, datos: PedidoCrear) -> Pedido:
 def cambiar_estado(
     conn: sqlite3.Connection, pedido_id: int, nuevo: EstadoPedido
 ) -> Pedido:
-    """Aplica una transición válida. Cancelar devuelve el stock."""
+    """Aplica una transición válida. Anular devuelve el stock."""
     pedido = obtener_pedido(conn, pedido_id)
     if nuevo not in TRANSICIONES[pedido.estado]:
         raise TransicionInvalida(pedido.estado, nuevo)
 
     with conn:
         conn.execute("UPDATE pedidos SET estado = ? WHERE id = ?", (nuevo, pedido_id))
-        if nuevo == EstadoPedido.CANCELADO:
+        if nuevo == EstadoPedido.ANULADO:
             catalogo.reponer_stock(conn, [(i.producto_id, i.cantidad) for i in pedido.items])
     return obtener_pedido(conn, pedido_id)
 
 
 def mas_vendidos(conn: sqlite3.Connection, limite: int = 5) -> list[ProductoVendido]:
-    """Ranking por unidades vendidas; excluye pedidos cancelados."""
+    """Ranking por unidades vendidas; excluye pedidos anulados."""
     filas = conn.execute(
         "SELECT i.producto_id, SUM(i.cantidad) AS cantidad_vendida"
         " FROM items_pedido i JOIN pedidos p ON p.id = i.pedido_id"
@@ -196,7 +195,7 @@ def mas_vendidos(conn: sqlite3.Connection, limite: int = 5) -> list[ProductoVend
         " GROUP BY i.producto_id"
         " ORDER BY cantidad_vendida DESC, i.producto_id"
         " LIMIT ?",
-        (EstadoPedido.CANCELADO, limite),
+        (EstadoPedido.ANULADO, limite),
     )
     return [
         ProductoVendido(

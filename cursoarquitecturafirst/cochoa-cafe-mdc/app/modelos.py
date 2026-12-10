@@ -79,10 +79,9 @@ class EstadoPedido(StrEnum):
     """Estados válidos (ver Glosario en AGENTS.md)."""
 
     PENDIENTE = "pendiente"
-    EN_PREPARACION = "en_preparacion"
-    LISTO = "listo"
+    PAGADO = "pagado"
     ENTREGADO = "entregado"
-    CANCELADO = "cancelado"
+    ANULADO = "anulado"
 
 
 class ItemCrear(BaseModel):

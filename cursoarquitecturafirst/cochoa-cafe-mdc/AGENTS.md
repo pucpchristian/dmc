@@ -33,5 +33,5 @@ Proyecto gestionado con Poetry en modo sin paquete (package-mode = false).
 - **Pedido:** solicitud de un cliente con uno o más ítems; tiene un estado.
 - **Ítem:** producto del catálogo dentro de un pedido, con cantidad y precio unitario.
 - **Stock:** unidades disponibles de un producto; no puede ser negativo.
-- **Estado del pedido:** `pendiente` → `en_preparacion` → `listo` → `entregado`;
-  `cancelado` solo desde `pendiente` o `en_preparacion`. Ninguna otra transición es válida.
+- **Estado del pedido:** `pendiente` → `pagado` → `entregado`; `anulado` solo desde
+  `pendiente` o `pagado` (devuelve el stock). Ninguna otra transición es válida.

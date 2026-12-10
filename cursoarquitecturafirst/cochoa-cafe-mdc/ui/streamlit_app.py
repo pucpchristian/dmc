@@ -16,11 +16,10 @@ API = os.environ.get("CAFEDMC_API", "http://127.0.0.1:8000")
 
 # Solo para mostrar los botones adecuados; la API es la que valida (409 si no).
 SIGUIENTES = {
-    "pendiente": ["en_preparacion", "cancelado"],
-    "en_preparacion": ["listo", "cancelado"],
-    "listo": ["entregado"],
+    "pendiente": ["pagado", "anulado"],
+    "pagado": ["entregado", "anulado"],
     "entregado": [],
-    "cancelado": [],
+    "anulado": [],
 }
 ESTADOS = list(SIGUIENTES)
 
@@ -231,7 +230,7 @@ def pestana_reportes() -> None:
         {p["nombre"]: p["cantidad_vendida"] for p in ranking},
         x_label="Producto", y_label="Unidades vendidas", horizontal=True,
     )
-    st.caption("No incluye pedidos cancelados.")
+    st.caption("No incluye pedidos anulados.")
 
 
 # ============================================================

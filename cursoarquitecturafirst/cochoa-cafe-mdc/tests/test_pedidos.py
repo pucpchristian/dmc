@@ -153,8 +153,9 @@ def test_get_pedidos_filtra_por_estado(cliente: TestClient) -> None:
     assert {p["estado"] for p in r.json()} == {"entregado"}
 
 
-def test_get_pedidos_estado_invalido(cliente: TestClient) -> None:
-    assert cliente.get("/pedidos", params={"estado": "pagado"}).status_code == 422
+@pytest.mark.parametrize("estado", ["en_preparacion", "listo", "cancelado", "inventado"])
+def test_get_pedidos_estado_invalido(cliente: TestClient, estado: str) -> None:
+    assert cliente.get("/pedidos", params={"estado": estado}).status_code == 422
 
 
 def test_get_pedido(cliente: TestClient, db_prueba: Path) -> None:
@@ -170,21 +171,20 @@ def test_get_pedido_inexistente(cliente: TestClient) -> None:
 
 # ---------------- PATCH /pedidos/{id}/estado ----------------
 
+# Especificación escrita a mano (no se deriva del código, para poder detectar errores en él).
+ESTADOS = ["pendiente", "pagado", "entregado", "anulado"]
 VALIDAS = [
-    (estado, nuevo) for estado, siguientes in pedidos.TRANSICIONES.items() for nuevo in siguientes
+    ("pendiente", "pagado"),
+    ("pagado", "entregado"),
+    ("pendiente", "anulado"),
+    ("pagado", "anulado"),
 ]
-INVALIDAS = [
-    (estado, nuevo)
-    for estado in pedidos.EstadoPedido
-    for nuevo in pedidos.EstadoPedido
-    if nuevo not in pedidos.TRANSICIONES[estado]
-]
+INVALIDAS = [(a, n) for a in ESTADOS for n in ESTADOS if (a, n) not in VALIDAS]  # 12 casos
 CAMINO = {  # cómo llegar a cada estado desde 'pendiente'
     "pendiente": [],
-    "en_preparacion": ["en_preparacion"],
-    "listo": ["en_preparacion", "listo"],
-    "entregado": ["en_preparacion", "listo", "entregado"],
-    "cancelado": ["cancelado"],
+    "pagado": ["pagado"],
+    "entregado": ["pagado", "entregado"],
+    "anulado": ["anulado"],
 }
 
 
@@ -208,33 +208,52 @@ def test_transicion_invalida(cliente: TestClient, db_prueba: Path, actual, nuevo
     pid = _pedido_en(cliente, db_prueba, actual)
     r = cliente.patch(f"/pedidos/{pid}/estado", json={"estado": nuevo})
     assert r.status_code == 409
+    assert cliente.get(f"/pedidos/{pid}").json()["estado"] == actual  # no cambió
 
 
-def test_cancelar_devuelve_stock(cliente: TestClient, db_prueba: Path) -> None:
+@pytest.mark.parametrize("previo", ["pendiente", "pagado"])
+def test_anular_devuelve_stock(cliente: TestClient, db_prueba: Path, previo: str) -> None:
     latte = _producto(db_prueba, "Latte")
     antes = _stock(cliente, latte)
     pid = _nuevo_pedido(cliente, db_prueba, "Latte", 3).json()["id"]
+    for paso in CAMINO[previo]:
+        cliente.patch(f"/pedidos/{pid}/estado", json={"estado": paso})
     assert _stock(cliente, latte) == antes - 3
-    cliente.patch(f"/pedidos/{pid}/estado", json={"estado": "cancelado"})
+    r = cliente.patch(f"/pedidos/{pid}/estado", json={"estado": "anulado"})
+    assert r.status_code == 200
     assert _stock(cliente, latte) == antes
 
 
+def test_transicion_rechazada_no_devuelve_stock(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _producto(db_prueba, "Latte")
+    pid = _pedido_en(cliente, db_prueba, "entregado")
+    antes = _stock(cliente, latte)
+    assert cliente.patch(f"/pedidos/{pid}/estado", json={"estado": "anulado"}).status_code == 409
+    assert _stock(cliente, latte) == antes
+
+
+@pytest.mark.parametrize("viejo", ["en_preparacion", "listo", "cancelado"])
+def test_estados_anteriores_ya_no_existen(cliente: TestClient, db_prueba: Path, viejo) -> None:
+    pid = _nuevo_pedido(cliente, db_prueba).json()["id"]
+    assert cliente.patch(f"/pedidos/{pid}/estado", json={"estado": viejo}).status_code == 422
+
+
 def test_patch_estado_pedido_inexistente(cliente: TestClient) -> None:
-    r = cliente.patch("/pedidos/9999/estado", json={"estado": "listo"})
+    r = cliente.patch("/pedidos/9999/estado", json={"estado": "pagado"})
     assert r.status_code == 404
 
 
 # ---------------- GET /reportes/mas-vendidos ----------------
 
 
-def test_get_mas_vendidos_excluye_cancelados(cliente: TestClient) -> None:
+def test_get_mas_vendidos_excluye_anulados(cliente: TestClient) -> None:
     r = cliente.get("/reportes/mas-vendidos", params={"limite": 3})
     assert r.status_code == 200
     ranking = r.json()
     assert ranking[0] == {
         "producto_id": ranking[0]["producto_id"], "nombre": "Espresso", "cantidad_vendida": 3,
     }
-    assert "Limonada" not in {p["nombre"] for p in ranking}  # su pedido está cancelado
+    assert "Limonada" not in {p["nombre"] for p in ranking}  # su pedido está anulado
 
 
 def test_get_mas_vendidos_limite_invalido(cliente: TestClient) -> None:
