@@ -62,6 +62,14 @@ class Cliente(BaseModel):
     creado_en: str
 
 
+class ClienteDetalle(BaseModel):
+    """Datos públicos de un cliente: solo id, nombre y email."""
+
+    id: int
+    nombre: str
+    email: EmailStr | None
+
+
 # ============================================================
 # Contexto Pedidos: pedidos e ítems
 # ============================================================
