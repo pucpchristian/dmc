@@ -71,3 +71,26 @@ NO escribas código todavía.
 paso11: crear la db
 
 poetry run python scripts/crear_db.py
+
+paso 12: ejecutar teste
+poetry run pytest -q
+
+paso 13: levantar el sistema:
+backend: poetry run uvicorn app.main:app --reload
+frontend: poetry run streamlit run ui/streamlit_app.py
+
+poetry run fastapi dev app/catalogo_main.py --port 8001
+poetry run fastapi dev app/main.py --reload
+poetry run streamlit run ui/streamlit_app.py
+
+
+paso 14:
+
+Pide a tu agente GET /clientes/{cliente_id} que devuelva id, nombre y email (404 si no existe), en un módulo nuevo app/clientes.py, con su prueba. Revisa el diff antes de aceptarlo.
+
+paso 15: SDK MCP
+
+poetry add "mcp[cli]>=2.3,<3"
+poetry run python -c "from mcp.server import MCPServer; print('SDK MCP listo')"
+
+paso xx:

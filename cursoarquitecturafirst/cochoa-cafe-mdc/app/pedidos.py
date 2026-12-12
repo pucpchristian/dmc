@@ -6,16 +6,30 @@ Capas (ver docs/arquitectura.md, nivel 3):
 - Servicio:    reglas de negocio: stock, total, transiciones de estado.
 - Router:      endpoints HTTP.
 
-Regla entre contextos: todo lo relativo a productos (precio, nombre, stock)
-se pide al servicio de Catálogo; este módulo nunca toca la tabla productos.
+Regla entre contextos (ADR-0003): precio, nombre y stock se piden al servicio
+Catálogo POR HTTP (app/catalogo_cliente.py); este módulo no importa app.catalogo
+ni toca la tabla productos.
+
+Sin transacción común entre servicios: cada paso en el Catálogo se confirma por
+separado y, si el paso local falla, se COMPENSA con la operación inversa. Nunca se
+llama al Catálogo con una transacción local abierta: ambos escriben en el mismo
+archivo SQLite y se bloquearían mutuamente.
 """
 
 import sqlite3
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Header, HTTPException, Query, status
 
-from app import catalogo
+from app.catalogo_cliente import (
+    Catalogo,
+    CatalogoCliente,
+    CatalogoNoDisponible,
+    ClaveReutilizada,
+    ProductoNoEncontrado,
+    StockRechazado,
+)
 from app.db import Conexion
 from app.modelos import (
     CambioEstado,
@@ -109,7 +123,9 @@ def buscar_clientes(conn: sqlite3.Connection, email: str | None = None) -> list[
 # ============================================================
 
 
-def _items_de(conn: sqlite3.Connection, pedido_id: int) -> list[Item]:
+def _items_de(
+    conn: sqlite3.Connection, pedido_id: int, cat: CatalogoCliente
+) -> list[Item]:
     filas = conn.execute(
         "SELECT producto_id, cantidad, precio_unitario FROM items_pedido"
         " WHERE pedido_id = ? ORDER BY id",
@@ -118,7 +134,7 @@ def _items_de(conn: sqlite3.Connection, pedido_id: int) -> list[Item]:
     return [
         Item(
             producto_id=f["producto_id"],
-            nombre=catalogo.obtener_producto(conn, f["producto_id"]).nombre,
+            nombre=cat.producto(f["producto_id"]).nombre,  # HTTP (con caché por petición)
             cantidad=f["cantidad"],
             precio_unitario=f["precio_unitario"],
             subtotal=f["cantidad"] * f["precio_unitario"],
@@ -127,14 +143,14 @@ def _items_de(conn: sqlite3.Connection, pedido_id: int) -> list[Item]:
     ]
 
 
-def obtener_pedido(conn: sqlite3.Connection, pedido_id: int) -> Pedido:
+def obtener_pedido(conn: sqlite3.Connection, pedido_id: int, cat: CatalogoCliente) -> Pedido:
     fila = conn.execute(
         "SELECT id, cliente_id, estado, total, creado_en FROM pedidos WHERE id = ?",
         (pedido_id,),
     ).fetchone()
     if fila is None:
         raise PedidoNoEncontrado(pedido_id)
-    return Pedido(**dict(fila), items=_items_de(conn, pedido_id))
+    return Pedido(**dict(fila), items=_items_de(conn, pedido_id, cat))
 
 
 # Una consulta fija por combinación de filtros (¿hay estado?, ¿hay cliente?):
@@ -151,6 +167,7 @@ SQL_IDS_PEDIDOS: dict[tuple[bool, bool], str] = {
 
 def listar_pedidos(
     conn: sqlite3.Connection,
+    cat: CatalogoCliente,
     estado: EstadoPedido | None = None,
     cliente_id: int | None = None,
 ) -> list[Pedido]:
@@ -158,28 +175,22 @@ def listar_pedidos(
     sql = SQL_IDS_PEDIDOS[(estado is not None, cliente_id is not None)]
     parametros = tuple(v for v in (estado, cliente_id) if v is not None)
     ids = conn.execute(sql, parametros).fetchall()
-    return [obtener_pedido(conn, fila["id"]) for fila in ids]
+    return [obtener_pedido(conn, fila["id"], cat) for fila in ids]
 
 
-# ============================================================
-# Servicio
-# ============================================================
-
-
-def crear_pedido(conn: sqlite3.Connection, datos: PedidoCrear) -> Pedido:
-    """Crea el pedido, descuenta stock y calcula el total en UNA transacción.
-
-    Si falta stock de cualquier producto, no se guarda nada.
-    """
-    obtener_cliente(conn, datos.cliente_id)
-    items = [(i.producto_id, i.cantidad) for i in datos.items]
-
-    with conn:  # commit si todo sale bien; rollback si algo falla
-        precios = catalogo.descontar_stock(conn, items)
-        total = sum(precios[pid] * cantidad for pid, cantidad in items)
+def _guardar_pedido(
+    conn: sqlite3.Connection,
+    cliente_id: int,
+    items: list[tuple[int, int]],
+    precios: dict[int, int],
+    clave: str,
+) -> int:
+    """Inserta pedido e ítems en una transacción local y devuelve el id."""
+    total = sum(precios[pid] * cantidad for pid, cantidad in items)
+    with conn:
         cursor = conn.execute(
-            "INSERT INTO pedidos (cliente_id, total) VALUES (?, ?)",
-            (datos.cliente_id, total),
+            "INSERT INTO pedidos (cliente_id, total, clave_idempotencia) VALUES (?, ?, ?)",
+            (cliente_id, total, clave),
         )
         pedido_id = cursor.lastrowid
         conn.executemany(
@@ -187,25 +198,122 @@ def crear_pedido(conn: sqlite3.Connection, datos: PedidoCrear) -> Pedido:
             " VALUES (?, ?, ?, ?)",
             [(pedido_id, pid, cantidad, precios[pid]) for pid, cantidad in items],
         )
-    return obtener_pedido(conn, pedido_id)
+    return pedido_id
+
+
+# ============================================================
+# Servicio
+# ============================================================
+
+
+def _pedido_por_clave(conn: sqlite3.Connection, clave: str) -> int | None:
+    fila = conn.execute(
+        "SELECT id FROM pedidos WHERE clave_idempotencia = ?", (clave,)
+    ).fetchone()
+    return fila["id"] if fila else None
+
+
+def _repeticion(
+    conn: sqlite3.Connection, pedido_id: int, datos: PedidoCrear, cat: CatalogoCliente
+) -> Pedido:
+    """Devuelve el pedido ya creado con esta clave, si la petición es la misma."""
+    pedido = obtener_pedido(conn, pedido_id, cat)
+    mismos_items = sorted((i.producto_id, i.cantidad) for i in pedido.items) == sorted(
+        (i.producto_id, i.cantidad) for i in datos.items
+    )
+    if pedido.cliente_id != datos.cliente_id or not mismos_items:
+        raise ClaveReutilizada(f"La clave ya se usó con otro contenido (pedido {pedido_id})")
+    return pedido
+
+
+def _revertir_sin_fallar(cat: CatalogoCliente, clave_stock: str) -> None:
+    """Compensación de mejor esfuerzo: si el Catálogo tampoco responde, no se puede más."""
+    try:
+        cat.revertir_descuento(clave_stock)
+    except CatalogoNoDisponible:
+        pass
+
+
+def crear_pedido(
+    conn: sqlite3.Connection,
+    datos: PedidoCrear,
+    cat: CatalogoCliente,
+    clave: str | None = None,
+) -> Pedido:
+    """Paso 1: el Catálogo descuenta stock (todo o nada) y devuelve precios.
+    Paso 2: se guarda el pedido localmente. Si el paso 2 falla, se COMPENSA
+    revirtiendo ese descuento concreto en el Catálogo.
+
+    Idempotencia: `clave` (cabecera Idempotency-Key) identifica el pedido. Repetir la
+    petición devuelve el mismo pedido; el Catálogo descuenta una sola vez por clave,
+    aunque Pedidos reintente porque se perdió una respuesta.
+    """
+    obtener_cliente(conn, datos.cliente_id)
+    items = [(i.producto_id, i.cantidad) for i in datos.items]
+    clave = clave or uuid.uuid4().hex  # sin clave del cliente: única por petición
+    if (existente := _pedido_por_clave(conn, clave)) is not None:
+        return _repeticion(conn, existente, datos, cat)
+
+    clave_stock = f"pedido:{clave}"
+    try:
+        precios = cat.descontar_stock(clave_stock, items)
+    except CatalogoNoDisponible:
+        _revertir_sin_fallar(cat, clave_stock)  # por si se aplicó y se perdió la respuesta
+        raise
+
+    try:
+        pedido_id = _guardar_pedido(conn, datos.cliente_id, items, precios, clave)
+    except sqlite3.IntegrityError as e:
+        if "clave_idempotencia" in str(e):  # otra petición con la misma clave ganó
+            return _repeticion(conn, _pedido_por_clave(conn, clave), datos, cat)
+        _revertir_sin_fallar(cat, clave_stock)
+        raise
+    except Exception:
+        _revertir_sin_fallar(cat, clave_stock)  # compensación
+        raise
+    return obtener_pedido(conn, pedido_id, cat)
 
 
 def cambiar_estado(
-    conn: sqlite3.Connection, pedido_id: int, nuevo: EstadoPedido
+    conn: sqlite3.Connection, pedido_id: int, nuevo: EstadoPedido, cat: CatalogoCliente
 ) -> Pedido:
-    """Aplica una transición válida. Anular devuelve el stock."""
-    pedido = obtener_pedido(conn, pedido_id)
+    """Aplica una transición válida. Anular devuelve el stock en el Catálogo.
+
+    El UPDATE solo se aplica si el estado sigue siendo el leído: si otra petición
+    lo cambió entre medio, se rechaza (evita, p. ej., reponer stock dos veces).
+    """
+    pedido = obtener_pedido(conn, pedido_id, cat)
     if nuevo not in TRANSICIONES[pedido.estado]:
         raise TransicionInvalida(pedido.estado, nuevo)
 
     with conn:
-        conn.execute("UPDATE pedidos SET estado = ? WHERE id = ?", (nuevo, pedido_id))
-        if nuevo == EstadoPedido.ANULADO:
-            catalogo.reponer_stock(conn, [(i.producto_id, i.cantidad) for i in pedido.items])
-    return obtener_pedido(conn, pedido_id)
+        cursor = conn.execute(
+            "UPDATE pedidos SET estado = ? WHERE id = ? AND estado = ?",
+            (nuevo, pedido_id, pedido.estado),
+        )
+    if cursor.rowcount == 0:
+        raise TransicionInvalida(pedido.estado, nuevo)
+
+    if nuevo == EstadoPedido.ANULADO:
+        try:
+            # Clave fija por pedido: aunque se anule otra vez tras un fallo, repone una vez.
+            cat.reponer_stock(
+                f"pedido:{pedido_id}:anular",
+                [(i.producto_id, i.cantidad) for i in pedido.items],
+            )
+        except CatalogoNoDisponible:
+            with conn:  # compensación: el pedido vuelve a su estado anterior
+                conn.execute(
+                    "UPDATE pedidos SET estado = ? WHERE id = ? AND estado = ?",
+                    (pedido.estado, pedido_id, nuevo),
+                )
+            raise
+    return obtener_pedido(conn, pedido_id, cat)
 
 
-def mas_vendidos(conn: sqlite3.Connection, limite: int = 5) -> list[ProductoVendido]:
+def mas_vendidos(
+    conn: sqlite3.Connection, cat: CatalogoCliente, limite: int = 5
+) -> list[ProductoVendido]:
     """Ranking por unidades vendidas; excluye pedidos anulados."""
     filas = conn.execute(
         "SELECT i.producto_id, SUM(i.cantidad) AS cantidad_vendida"
@@ -219,7 +327,7 @@ def mas_vendidos(conn: sqlite3.Connection, limite: int = 5) -> list[ProductoVend
     return [
         ProductoVendido(
             producto_id=f["producto_id"],
-            nombre=catalogo.obtener_producto(conn, f["producto_id"]).nombre,
+            nombre=cat.producto(f["producto_id"]).nombre,
             cantidad_vendida=f["cantidad_vendida"],
         )
         for f in filas
@@ -248,32 +356,46 @@ def get_clientes(conn: Conexion, email: str | None = None) -> list[Cliente]:
 
 
 @router.post("/pedidos", response_model=Pedido, status_code=status.HTTP_201_CREATED)
-def post_pedido(datos: PedidoCrear, conn: Conexion) -> Pedido:
+def post_pedido(
+    datos: PedidoCrear,
+    conn: Conexion,
+    cat: Catalogo,
+    clave: Annotated[
+        str | None, Header(alias="Idempotency-Key", min_length=1, max_length=200)
+    ] = None,
+) -> Pedido:
+    """Con la cabecera Idempotency-Key, repetir la petición devuelve el mismo pedido."""
     try:
-        return crear_pedido(conn, datos)
-    except (ClienteNoEncontrado, catalogo.ProductoNoEncontrado) as e:
+        return crear_pedido(conn, datos, cat, clave)
+    except (ClienteNoEncontrado, ProductoNoEncontrado) as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
-    except (catalogo.StockInsuficiente, catalogo.ProductoInactivo) as e:
+    except StockRechazado as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    except ClaveReutilizada as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
 
 
 @router.get("/pedidos", response_model=list[Pedido])
-def get_pedidos(conn: Conexion, estado: EstadoPedido | None = None) -> list[Pedido]:
-    return listar_pedidos(conn, estado)
+def get_pedidos(
+    conn: Conexion, cat: Catalogo, estado: EstadoPedido | None = None
+) -> list[Pedido]:
+    return listar_pedidos(conn, cat, estado)
 
 
 @router.get("/pedidos/{pedido_id}", response_model=Pedido)
-def get_pedido(pedido_id: int, conn: Conexion) -> Pedido:
+def get_pedido(pedido_id: int, conn: Conexion, cat: Catalogo) -> Pedido:
     try:
-        return obtener_pedido(conn, pedido_id)
+        return obtener_pedido(conn, pedido_id, cat)
     except PedidoNoEncontrado as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
 
 
 @router.patch("/pedidos/{pedido_id}/estado", response_model=Pedido)
-def patch_estado(pedido_id: int, cambio: CambioEstado, conn: Conexion) -> Pedido:
+def patch_estado(
+    pedido_id: int, cambio: CambioEstado, conn: Conexion, cat: Catalogo
+) -> Pedido:
     try:
-        return cambiar_estado(conn, pedido_id, cambio.estado)
+        return cambiar_estado(conn, pedido_id, cambio.estado, cat)
     except PedidoNoEncontrado as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
     except TransicionInvalida as e:
@@ -282,6 +404,6 @@ def patch_estado(pedido_id: int, cambio: CambioEstado, conn: Conexion) -> Pedido
 
 @router.get("/reportes/mas-vendidos", response_model=list[ProductoVendido])
 def get_mas_vendidos(
-    conn: Conexion, limite: Annotated[int, Query(gt=0, le=50)] = 5
+    conn: Conexion, cat: Catalogo, limite: Annotated[int, Query(gt=0, le=50)] = 5
 ) -> list[ProductoVendido]:
-    return mas_vendidos(conn, limite)
+    return mas_vendidos(conn, cat, limite)

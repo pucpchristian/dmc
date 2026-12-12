@@ -23,6 +23,18 @@ CREATE TABLE IF NOT EXISTS productos (
 
 CREATE INDEX IF NOT EXISTS ix_productos_categoria ON productos (categoria_id);
 
+-- Registro idempotente de operaciones de stock (ADR-0003). Se escribe en la MISMA
+-- transacción que modifica el stock: si la clave ya existe, no se repite la operación.
+CREATE TABLE IF NOT EXISTS movimientos_stock (
+    clave      TEXT    PRIMARY KEY,
+    tipo       TEXT    NOT NULL CHECK (tipo IN ('descontar', 'reponer', 'revertir_previo')),
+    huella     TEXT    NOT NULL,             -- contenido de la petición, para detectar abusos
+    items      TEXT    NOT NULL,             -- JSON [[producto_id, cantidad], ...]
+    precios    TEXT,                         -- JSON {producto_id: precio} (solo 'descontar')
+    revertido  INTEGER NOT NULL DEFAULT 0 CHECK (revertido IN (0, 1)),
+    creado_en  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ============================================================
 -- Contexto Pedidos
 -- ============================================================
@@ -41,7 +53,9 @@ CREATE TABLE IF NOT EXISTS pedidos (
     estado          TEXT    NOT NULL DEFAULT 'pendiente'
                     CHECK (estado IN ('pendiente', 'pagado', 'entregado', 'anulado')),
     total  INTEGER NOT NULL CHECK (total >= 0),
-    creado_en       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    creado_en       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Idempotency-Key de POST /pedidos: un reintento no crea un pedido duplicado.
+    clave_idempotencia TEXT UNIQUE
 );
 
 CREATE INDEX IF NOT EXISTS ix_pedidos_cliente ON pedidos (cliente_id);

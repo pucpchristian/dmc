@@ -19,6 +19,9 @@ flowchart LR
 
 ## 2. Contenedores (C4 nivel 2)
 
+Desde el [ADR 0003](adr/0003-catalogo-servicio-independiente.md), Catálogo y Pedidos son
+dos servicios (procesos) distintos.
+
 ```mermaid
 flowchart LR
     cliente["👤 Cliente"]
@@ -26,33 +29,33 @@ flowchart LR
 
     subgraph cafedmc["☕ CaféDMC"]
         ui["Pantalla<br/>Streamlit"]
-        subgraph api["API FastAPI"]
-            catalogo["Catálogo"]
-            pedidos["Pedidos"]
-        end
-        db[("SQLite")]
+        catalogo["Servicio Catálogo<br/>FastAPI :8001"]
+        pedidos["Servicio Pedidos<br/>FastAPI :8000"]
+        db[("SQLite<br/>compartida")]
         mcp["Servidores<br/>MCP"]
     end
 
     cliente -- "Usa" --> ui
-    ui -- "HTTP/JSON" --> catalogo
-    ui -- "HTTP/JSON" --> pedidos
-    catalogo -- "SQL" --> db
-    pedidos -- "SQL" --> db
+    ui -- "Menú<br/>HTTP/JSON" --> catalogo
+    ui -- "Pedidos y clientes<br/>HTTP/JSON" --> pedidos
+    pedidos -- "Precio y stock<br/>HTTP/JSON" --> catalogo
+    catalogo -- "SQL: categorías, productos" --> db
+    pedidos -- "SQL: clientes, pedidos" --> db
 
     agente -- "Consulta" --> mcp
     mcp -. "Solo lectura" .-> db
-    agente -- "Escrituras<br/>HTTP/JSON" --> api
+    agente -- "Escrituras<br/>HTTP/JSON" --> pedidos
 ```
 
 **Reglas clave**
-- Solo la API escribe en SQLite. El agente IA escribe siempre a través de la API, que valida los datos.
+- Solo los servicios escriben en SQLite; cada uno, únicamente en sus propias tablas.
+- Pedidos obtiene precio, nombre y stock del Catálogo **por HTTP**; nunca lee la tabla `productos`.
 - Los servidores MCP abren SQLite en modo solo lectura.
-- Catálogo y Pedidos son contextos separados dentro de la misma API.
 
 ## 3. Componentes de la API (C4 nivel 3)
 
-Monolito modular (ver [ADR 0002](adr/0002-estilo-arquitectura.md)): cada contexto
+Cada contexto es un servicio propio desde el [ADR 0003](adr/0003-catalogo-servicio-independiente.md)
+(antes, monolito modular según el [ADR 0002](adr/0002-estilo-arquitectura.md)); cada contexto
 tiene las mismas cuatro capas y la petición siempre fluye en un solo sentido.
 
 ```mermaid
@@ -90,7 +93,7 @@ flowchart LR
     r_ped -- "Valida con" --> m_ped
     r_ped -- "Llama" --> s_ped
     s_ped -- "Usa" --> d_ped
-    s_ped -- "Consulta y descuenta stock" --> s_cat
+    s_ped -- "HTTP: precio, nombre y stock<br/>(ADR 0003)" --> r_cat
 
     d_cat --> conexion
     d_ped --> conexion
@@ -104,5 +107,6 @@ flowchart LR
 | Servicio | Aplica las reglas de negocio (stock ≥ 0, transiciones de estado) | Conocer HTTP ni escribir SQL |
 | Repositorio | Lee y escribe sus propias tablas con SQL parametrizado | Tocar tablas del otro contexto |
 
-**Regla entre contextos:** Pedidos solo habla con Catálogo a través de su servicio,
+**Regla entre contextos:** Pedidos solo habla con Catálogo por HTTP
+(`app/catalogo_cliente.py` → `/productos/{id}`, `/stock/descontar`, `/stock/reponer`),
 nunca leyendo o escribiendo directamente sus tablas.

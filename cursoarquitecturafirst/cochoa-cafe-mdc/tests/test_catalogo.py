@@ -20,6 +20,7 @@ def db_prueba(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def cliente(db_prueba: Path) -> TestClient:
     app = FastAPI()
     app.include_router(catalogo.router)
+    app.include_router(catalogo.router_stock)
     return TestClient(app)
 
 
@@ -134,3 +135,144 @@ def test_reponer_stock(db_prueba: Path) -> None:
         assert catalogo.obtener_producto(conn, pid).stock == antes + 3
     finally:
         conn.close()
+
+
+# ---------------- API interna de stock (la usa el servicio Pedidos) ----------------
+
+
+def _stock(c: TestClient, pid: int) -> int:
+    return c.get(f"/productos/{pid}").json()["stock"]
+
+
+def _mov(c: TestClient, ruta: str, items: list[tuple[int, int]], clave: str | None = "k1"):
+    cabeceras = {"Idempotency-Key": clave} if clave else {}
+    cuerpo = {"items": [{"producto_id": p, "cantidad": n} for p, n in items]}
+    return c.post(ruta, json=cuerpo, headers=cabeceras)
+
+
+def test_post_stock_descontar_devuelve_precios(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    r = _mov(cliente, "/stock/descontar", [(latte, 2)])
+    assert r.status_code == 200
+    assert r.json() == {"precios": {str(latte): 1100}}
+    assert _stock(cliente, latte) == antes - 2
+
+
+def test_post_stock_descontar_es_todo_o_nada(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    torta = _id_producto(db_prueba, "Torta de chocolate")
+    antes = _stock(cliente, latte)
+    r = _mov(cliente, "/stock/descontar", [(latte, 1), (torta, 99)])
+    assert r.status_code == 409
+    assert _stock(cliente, latte) == antes  # el Latte no quedó descontado
+
+
+def test_post_stock_descontar_producto_inexistente(cliente: TestClient) -> None:
+    assert _mov(cliente, "/stock/descontar", [(9999, 1)]).status_code == 404
+
+
+def test_post_stock_descontar_sin_items(cliente: TestClient) -> None:
+    r = cliente.post("/stock/descontar", json={"items": []}, headers={"Idempotency-Key": "k"})
+    assert r.status_code == 422
+
+
+def test_post_stock_reponer(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    assert _mov(cliente, "/stock/reponer", [(latte, 3)]).status_code == 204
+    assert _stock(cliente, latte) == antes + 3
+
+
+# ---------------- Idempotencia (ADR-0003) ----------------
+
+
+@pytest.mark.parametrize("ruta", ["/stock/descontar", "/stock/reponer"])
+def test_movimiento_sin_clave_se_rechaza(cliente: TestClient, db_prueba: Path, ruta) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    assert _mov(cliente, ruta, [(latte, 1)], clave=None).status_code == 422
+
+
+def test_descontar_dos_veces_con_la_misma_clave_descuenta_una_vez(
+    cliente: TestClient, db_prueba: Path
+) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    r1 = _mov(cliente, "/stock/descontar", [(latte, 2)], clave="pedido-A")
+    r2 = _mov(cliente, "/stock/descontar", [(latte, 2)], clave="pedido-A")  # reintento
+    assert r1.status_code == r2.status_code == 200
+    assert r1.json() == r2.json()
+    assert _stock(cliente, latte) == antes - 2
+
+
+def test_claves_distintas_son_operaciones_distintas(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    _mov(cliente, "/stock/descontar", [(latte, 1)], clave="A")
+    _mov(cliente, "/stock/descontar", [(latte, 1)], clave="B")
+    assert _stock(cliente, latte) == antes - 2
+
+
+def test_misma_clave_con_otro_contenido_se_rechaza(cliente: TestClient, db_prueba: Path) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    _mov(cliente, "/stock/descontar", [(latte, 1)], clave="A")
+    r = _mov(cliente, "/stock/descontar", [(latte, 5)], clave="A")
+    assert r.status_code == 422
+    assert "otro contenido" in r.json()["detail"]
+    assert _stock(cliente, latte) == antes - 1
+
+
+def test_reponer_dos_veces_con_la_misma_clave_repone_una_vez(
+    cliente: TestClient, db_prueba: Path
+) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    _mov(cliente, "/stock/reponer", [(latte, 3)], clave="anular-7")
+    _mov(cliente, "/stock/reponer", [(latte, 3)], clave="anular-7")
+    assert _stock(cliente, latte) == antes + 3
+
+
+def test_revertir_un_descuento_repone_lo_descontado_una_sola_vez(
+    cliente: TestClient, db_prueba: Path
+) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    _mov(cliente, "/stock/descontar", [(latte, 4)], clave="A")
+    assert cliente.post("/stock/revertir/A").status_code == 204
+    assert cliente.post("/stock/revertir/A").status_code == 204  # reintento: no repone otra vez
+    assert _stock(cliente, latte) == antes
+
+
+def test_reintentar_un_descuento_ya_revertido_se_rechaza(
+    cliente: TestClient, db_prueba: Path
+) -> None:
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    _mov(cliente, "/stock/descontar", [(latte, 4)], clave="A")
+    cliente.post("/stock/revertir/A")
+    r = _mov(cliente, "/stock/descontar", [(latte, 4)], clave="A")
+    assert r.status_code == 409  # no devuelve precios de un descuento que ya no existe
+    assert _stock(cliente, latte) == antes
+
+
+def test_revertir_antes_de_que_llegue_el_descuento_lo_bloquea(
+    cliente: TestClient, db_prueba: Path
+) -> None:
+    """La compensación llega primero (el descuento se demoró en la red)."""
+    latte = _id_producto(db_prueba, "Latte")
+    antes = _stock(cliente, latte)
+    assert cliente.post("/stock/revertir/A").status_code == 204  # no había nada que reponer
+    r = _mov(cliente, "/stock/descontar", [(latte, 4)], clave="A")  # llega tarde
+    assert r.status_code == 409
+    assert "revertida" in r.json()["detail"]
+    assert _stock(cliente, latte) == antes
+
+
+def test_descuento_rechazado_no_consume_la_clave(cliente: TestClient, db_prueba: Path) -> None:
+    """Si no hubo stock, no se registra nada: reintentar con la misma clave vuelve a evaluar."""
+    torta = _id_producto(db_prueba, "Torta de chocolate")
+    stock = _stock(cliente, torta)
+    assert _mov(cliente, "/stock/descontar", [(torta, stock + 1)], clave="A").status_code == 409
+    _mov(cliente, "/stock/reponer", [(torta, 1)], clave="R")
+    assert _mov(cliente, "/stock/descontar", [(torta, stock + 1)], clave="A").status_code == 200

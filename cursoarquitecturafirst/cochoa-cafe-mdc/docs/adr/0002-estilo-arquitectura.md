@@ -1,6 +1,6 @@
 # ADR 0002 — Estilo de arquitectura: monolito modular
 
-- **Estado:** Aceptado
+- **Estado:** Aceptado · reemplazado parcialmente por [ADR 0003](0003-catalogo-servicio-independiente.md) (Catálogo como servicio independiente)
 - **Fecha:** 2026-12-07
 
 ## Contexto

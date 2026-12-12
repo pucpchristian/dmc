@@ -1,5 +1,7 @@
-"""Pruebas de la pantalla Streamlit con AppTest, contra la API real en un hilo."""
+"""Pruebas de la pantalla Streamlit con AppTest, contra los DOS servicios reales
+(Pedidos y Catálogo) levantados en hilos y puertos propios, hablando por HTTP."""
 
+import os
 import socket
 import threading
 import time
@@ -35,9 +37,7 @@ def api_sin_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]
     yield from _levantar_api(monkeypatch)
 
 
-def _levantar_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
-    from app.main import app
-
+def _levantar(app) -> tuple[str, uvicorn.Server, threading.Thread]:
     puerto = _puerto_libre()
     server = uvicorn.Server(uvicorn.Config(app, port=puerto, log_level="error"))
     hilo = threading.Thread(target=server.run, daemon=True)
@@ -45,14 +45,30 @@ def _levantar_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     url = f"http://127.0.0.1:{puerto}"
     for _ in range(50):
         try:
-            httpx.get(f"{url}/categorias", timeout=1)
+            httpx.get(f"{url}/openapi.json", timeout=1)
             break
         except httpx.HTTPError:
             time.sleep(0.1)
-    monkeypatch.setenv("CAFEDMC_API", url)
-    yield url
-    server.should_exit = True
-    hilo.join(timeout=5)
+    return url, server, hilo
+
+
+def _levantar_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    from app import catalogo_cliente
+    from app.catalogo_main import app as catalogo_app
+    from app.main import app
+
+    url_catalogo, srv_cat, hilo_cat = _levantar(catalogo_app)
+    # Pedidos -> Catálogo por HTTP real (anula el atajo en proceso de conftest.py)
+    monkeypatch.setattr(
+        catalogo_cliente, "crear_http", lambda: httpx.Client(base_url=url_catalogo, timeout=5)
+    )
+    url_api, srv_api, hilo_api = _levantar(app)
+    monkeypatch.setenv("CAFEDMC_API", url_api)
+    monkeypatch.setenv("CAFEDMC_CATALOGO", url_catalogo)
+    yield url_api
+    for srv, hilo in ((srv_api, hilo_api), (srv_cat, hilo_cat)):
+        srv.should_exit = True
+        hilo.join(timeout=5)
 
 
 def _pantalla() -> AppTest:
@@ -62,10 +78,13 @@ def _pantalla() -> AppTest:
     return at
 
 
-def test_sin_api_muestra_error_y_no_se_cae(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sin_servicios_muestra_error_y_no_se_cae(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CAFEDMC_API", f"http://127.0.0.1:{_puerto_libre()}")
+    monkeypatch.setenv("CAFEDMC_CATALOGO", f"http://127.0.0.1:{_puerto_libre()}")
     at = _pantalla()
-    assert any("No se pudo conectar" in e.value for e in at.error)
+    errores = " ".join(e.value for e in at.error)
+    assert "catalogo_main.py" in errores  # indica cómo levantar el Catálogo
+    assert "app/main.py" in errores       # y cómo levantar Pedidos
 
 
 def test_sin_base_de_datos_muestra_como_crearla_y_no_se_cae(api_sin_db: str) -> None:
@@ -92,12 +111,24 @@ def test_menu_filtra_por_categoria(api_url: str) -> None:
 
 def test_hacer_pedido_desde_la_pantalla(api_url: str) -> None:
     at = _pantalla()
-    latte = next(p for p in httpx.get(f"{api_url}/productos").json() if p["nombre"] == "Latte")
+    productos = httpx.get(f"{os.environ['CAFEDMC_CATALOGO']}/productos").json()
+    latte = next(p for p in productos if p["nombre"] == "Latte")
     at.number_input(key=f"cant_{latte['id']}").set_value(2)
     at.button[1].click().run()  # [0] = Registrar cliente, [1] = Confirmar pedido
 
     assert not at.exception
     assert any("Total: S/ 22.00" in s.value for s in at.success)
+
+
+def test_cada_pedido_confirmado_usa_una_clave_nueva(api_url: str) -> None:
+    at = _pantalla()
+    productos = httpx.get(f"{os.environ['CAFEDMC_CATALOGO']}/productos").json()
+    latte = next(p for p in productos if p["nombre"] == "Latte")
+    antes = len(httpx.get(f"{api_url}/pedidos").json())
+    for _ in range(2):  # dos pedidos iguales seguidos: son dos pedidos distintos
+        at.number_input(key=f"cant_{latte['id']}").set_value(1)
+        at.button[1].click().run()
+    assert len(httpx.get(f"{api_url}/pedidos").json()) == antes + 2
 
 
 def test_pedido_vacio_muestra_aviso(api_url: str) -> None:

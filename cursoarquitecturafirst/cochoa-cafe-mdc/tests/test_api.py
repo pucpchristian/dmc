@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from scripts.crear_db import crear_db
+from tests.conftest import catalogo
 
 
 @pytest.fixture
@@ -20,7 +21,7 @@ def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 
 def _productos(api: TestClient) -> dict[str, dict]:
-    return {p["nombre"]: p for p in api.get("/productos").json()}
+    return {p["nombre"]: p for p in catalogo().get("/productos").json()}
 
 
 def _registrar_cliente(api: TestClient, nombre: str = "Rosa", email: str | None = None) -> int:
@@ -53,11 +54,11 @@ def _cambiar(api: TestClient, pedido_id: int, estado: str):
 
 
 def test_h1_cliente_ve_productos_por_categoria_con_precio_y_stock(api: TestClient) -> None:
-    categorias = api.get("/categorias").json()
+    categorias = catalogo().get("/categorias").json()
     assert len(categorias) == 3
 
     for categoria in categorias:
-        r = api.get("/productos", params={"categoria_id": categoria["id"]})
+        r = catalogo().get("/productos", params={"categoria_id": categoria["id"]})
         assert r.status_code == 200
         productos = r.json()
         assert productos, f"La categoría {categoria['nombre']} no tiene productos"

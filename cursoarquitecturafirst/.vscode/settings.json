@@ -1,0 +1,29 @@
+{
+    "folder-color.pathColors": [
+        {
+            "folderPath": "cursoarquitecturafirst\\LaboratorioEjemplo\\",
+            "isFolderOnly": true,
+            "color": "foldercolorizer.color_00ff00"
+        },
+        {
+            "folderPath": "cursoarquitecturafirst\\reconocimientofacial\\requerimientos\\",
+            "isFolderOnly": true,
+            "color": "foldercolorizer.color_00ff00"
+        },
+        {
+            "folderPath": "cursoarquitecturafirst\\RecursosHumanos\\",
+            "isFolderOnly": true,
+            "color": "foldercolorizer.color_00ff00"
+        },
+        {
+            "folderPath": "cursoarquitecturafirst\\cochoa-cafe-mdc\\",
+            "isFolderOnly": true,
+            "color": "foldercolorizer.color_00ff00"
+        },
+        {
+            "folderPath": "cursoarquitecturafirst\\reconocimientofacial\\",
+            "color": "foldercolorizer.color_00ff00",
+            "isFolderOnly": true
+        }
+    ]
+}

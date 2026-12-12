@@ -9,6 +9,7 @@ Proyecto gestionado con Poetry en modo sin paquete (package-mode = false).
 - Pruebas: `poetry run pytest -q`
 - Estilo: `poetry run ruff check .`
 - Crear base con datos de prueba: `poetry run python scripts/crear_db.py` (`--reset` la recrea)
+- Servicios (ADR-0003): `poetry run fastapi dev app/catalogo_main.py --port 8001` y `poetry run fastapi dev app/main.py`
 
 ## 3. Arquitectura
 - `app/`      código de la aplicación (API FastAPI y pantalla Streamlit)

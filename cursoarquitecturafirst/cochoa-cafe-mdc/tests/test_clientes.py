@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from scripts.crear_db import crear_db
+from tests.conftest import catalogo
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def test_get_pedidos_de_cliente_devuelve_solo_los_suyos(api: TestClient) -> None
 
 def test_get_pedidos_de_cliente_mas_recientes_primero(api: TestClient) -> None:
     ana = _id_por_email(api, "ana@ejemplo.com")
-    latte_id = next(p["id"] for p in api.get("/productos").json() if p["nombre"] == "Latte")
+    latte_id = next(p["id"] for p in catalogo().get("/productos").json() if p["nombre"] == "Latte")
     nuevo = api.post(
         "/pedidos", json={"cliente_id": ana, "items": [{"producto_id": latte_id, "cantidad": 1}]}
     ).json()

@@ -1,18 +1,23 @@
-"""Pantalla Streamlit de CaféDMC. Solo habla con la API por HTTP (nunca con SQLite).
+"""Pantalla Streamlit de CaféDMC. Solo habla con los servicios por HTTP (nunca con SQLite).
 
-Ejecutar (con la API levantada):
+Ejecutar (con los dos servicios levantados, ADR-0003):
+    poetry run fastapi dev app/catalogo_main.py --port 8001
     poetry run fastapi dev app/main.py
     poetry run streamlit run ui/streamlit_app.py
 
-La URL de la API se toma de CAFEDMC_API (por defecto http://127.0.0.1:8000).
+URLs: CAFEDMC_API (Pedidos, por defecto http://127.0.0.1:8000) y
+      CAFEDMC_CATALOGO (Catálogo, por defecto http://127.0.0.1:8001).
 """
 
 import os
+import uuid
 
 import httpx
 import streamlit as st
 
 API = os.environ.get("CAFEDMC_API", "http://127.0.0.1:8000")
+CATALOGO = os.environ.get("CAFEDMC_CATALOGO", "http://127.0.0.1:8001")
+RUTAS_CATALOGO = ("/productos", "/categorias")  # el resto va al servicio Pedidos
 
 # Solo para mostrar los botones adecuados; la API es la que valida (409 si no).
 SIGUIENTES = {
@@ -35,14 +40,18 @@ def soles(centimos: int) -> str:
 
 
 def llamar(metodo: str, ruta: str, **kwargs) -> httpx.Response | None:
-    """Llama a la API; si no responde, muestra el error y devuelve None."""
+    """Llama al servicio que corresponde; si no responde, muestra el error y devuelve None."""
+    if ruta.startswith(RUTAS_CATALOGO):
+        base, comando = CATALOGO, "poetry run fastapi dev app/catalogo_main.py --port 8001"
+    else:
+        base, comando = API, "poetry run fastapi dev app/main.py"
     try:
-        return httpx.request(metodo, f"{API}{ruta}", timeout=5, **kwargs)
+        return httpx.request(metodo, f"{base}{ruta}", timeout=5, **kwargs)
     except httpx.HTTPError:
-        st.error(
-            f"No se pudo conectar con la API en {API}. "
-            "¿Está levantada? `poetry run fastapi dev app/main.py`"
-        )
+        mensaje = f"No se pudo conectar con {base}. ¿Está levantado? `{comando}`"
+        if mensaje not in st.session_state.setdefault("_errores_mostrados", set()):
+            st.session_state["_errores_mostrados"].add(mensaje)
+            st.error(mensaje)
         return None
 
 
@@ -164,9 +173,16 @@ def pestana_nuevo_pedido() -> None:
     if not items:
         st.warning("Elige al menos un producto.")
         return
-    r = llamar("POST", "/pedidos", json={"cliente_id": cliente_id, "items": items})
+    # Misma clave mientras no haya respuesta: si la red falla y se reintenta, no se
+    # duplica el pedido. Con cualquier respuesta, el siguiente pedido usa otra clave.
+    clave = st.session_state.setdefault("clave_pedido", uuid.uuid4().hex)
+    r = llamar(
+        "POST", "/pedidos", json={"cliente_id": cliente_id, "items": items},
+        headers={"Idempotency-Key": clave},
+    )
     if r is None:
         return
+    st.session_state["clave_pedido"] = uuid.uuid4().hex
     if r.status_code == 201:
         pedido = r.json()
         st.success(f"Pedido #{pedido['id']} registrado. Total: {soles(pedido['total'])}")

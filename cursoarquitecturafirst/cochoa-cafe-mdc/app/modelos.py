@@ -102,6 +102,18 @@ class PedidoCrear(BaseModel):
         return items
 
 
+class MovimientoStock(BaseModel):
+    """Cuerpo de POST /stock/descontar y /stock/reponer (API interna del Catálogo)."""
+
+    items: list[ItemCrear] = Field(min_length=1)
+
+
+class PreciosDescontados(BaseModel):
+    """Respuesta de POST /stock/descontar: precio en céntimos de cada producto."""
+
+    precios: dict[int, int]
+
+
 class Item(BaseModel):
     producto_id: int
     nombre: str
