@@ -1,0 +1,40 @@
+[project]
+name = "reconocimiento-facial-mpc"
+version = "0.1.0"
+description = "Módulo Operativo y Control de Asistencia Omnicanal: marcación facial con prueba de vida, geocerca y cumplimiento Ley 29733"
+authors = [
+    {name = "Cristian Ochoa"}
+]
+requires-python = ">=3.11,<4"
+dependencies = [
+    "fastapi[standard] (>=0.165.0,<0.166.0)",
+    "streamlit (>=1.67.0,<2.0.0)",
+    "httpx (>=0.28.1,<0.29.0)",
+    "mcp[cli] (>=2.3,<3)",
+    "cryptography (>=51.0.1,<52.0.0)",
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "ruff (>=0.17.5,<0.18.0)",
+    "pre-commit (>=4.7.0,<5.0.0)"
+]
+rag = [
+    "chromadb (>=1.5.9,<2.0.0)",
+    "ollama (>=0.6.4,<0.7.0)"
+]
+
+[tool.poetry.group.rag]
+optional = true
+
+[tool.ruff]
+line-length = 115
